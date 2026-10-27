@@ -65,7 +65,7 @@ public class MainFrame extends JFrame {
     private void initUI() {
         getRootPane().putClientProperty(FlatClientProperties.STYLE, "arc: 16;");
 
-        sidebarPanel = new SidebarPanel(this::navigateTo);
+        sidebarPanel = new SidebarPanel(this::navigateTo, this::minimizeWindow, this::exitApplication);
 
         cardLayout = new CardLayout();
         contentPanel = new JPanel(cardLayout);
@@ -200,6 +200,20 @@ public class MainFrame extends JFrame {
                     TrayIcon.MessageType.INFO);
         } else {
             exitApplication();
+        }
+    }
+
+    /** Dipanggil saat PrintBridge dibuka lagi (mis. dari shortcut) selagi sudah berjalan. */
+    public void showFromExternalLaunch() {
+        SwingUtilities.invokeLater(this::restoreFromTray);
+    }
+
+    /** Tombol Minimize: sembunyikan ke System Tray (bukan minimize ke taskbar). */
+    private void minimizeWindow() {
+        if (SystemTray.isSupported() && trayIcon != null) {
+            minimizeToTrayOrExit();
+        } else {
+            setExtendedState(getExtendedState() | JFrame.ICONIFIED);
         }
     }
 

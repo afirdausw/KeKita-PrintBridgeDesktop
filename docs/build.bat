@@ -17,6 +17,13 @@ set ICON=src\main\resources\icons\icon.ico
 set STAGE=%TEMP%\pbstage
 set MODULES=java.base,java.desktop,java.instrument,java.management,java.naming,java.security.jgss,java.sql,java.logging,java.xml,jdk.unsupported,jdk.crypto.ec
 
+rem --- Pastikan PrintBridge tidak sedang berjalan (folder dist akan diganti) ---
+"%SystemRoot%\System32\tasklist.exe" /fi "imagename eq PrintBridge.exe" 2>nul | "%SystemRoot%\System32\find.exe" /i "PrintBridge.exe" >nul
+if not errorlevel 1 (
+    echo [ERROR] PrintBridge masih berjalan. Tutup dulu lewat System Tray ^(klik kanan - Keluar^), lalu jalankan ulang.
+    goto :fail
+)
+
 rem --- Pilih JDK 21: PB_JDK (opsional) -> %USERPROFILE%\.jdks\jbr-21* / jdk-21* -> JAVA_HOME bawaan ---
 rem Hanya berlaku selama skrip ini berjalan, environment Windows tidak diubah.
 set PB_JDK_FOUND=

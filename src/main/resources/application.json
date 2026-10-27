@@ -5,7 +5,8 @@
   },
 
   "api": {
-    "port": 8080
+    "port": 8080,
+    "instancePort": 47821
   },
 
   "printer": {

@@ -9,6 +9,7 @@ import devyana.kekita.printbridge.service.PrinterService;
 import devyana.kekita.printbridge.ui.MainFrame;
 import devyana.kekita.printbridge.util.FontUtil;
 import devyana.kekita.printbridge.util.Log;
+import devyana.kekita.printbridge.util.SingleInstanceGuard;
 
 import javax.swing.*;
 
@@ -18,7 +19,10 @@ public class Application {
     private final PrinterManager printerManager;
     private final PrinterService printerService;
 
-    public Application() {
+    private final SingleInstanceGuard instanceGuard;
+
+    public Application(SingleInstanceGuard instanceGuard) {
+        this.instanceGuard = instanceGuard;
         this.httpService = new HttpService();
         this.printerManager = new PrinterManager();
         this.printerService = new PrinterService();
@@ -61,6 +65,7 @@ public class Application {
         SwingUtilities.invokeLater(() -> {
             MainFrame mainFrame = new MainFrame(httpService, printerService);
             mainFrame.setVisible(true);
+            instanceGuard.setActivationListener(mainFrame::showFromExternalLaunch);
             Log.success("PrintBridge UI berhasil dijalankan.");
         });
     }

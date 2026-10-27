@@ -40,13 +40,17 @@ public class SidebarPanel extends JPanel {
     }
 
     private final Consumer<NavigationItem> onNavigate;
+    private final Runnable onMinimize;
+    private final Runnable onExit;
     private final List<JButton> navButtons = new ArrayList<>();
     private final JLabel statusDotLabel = new JLabel();
     private final JLabel statusTextLabel = new JLabel("Stopped");
     private NavigationItem activeItem = NavigationItem.DASHBOARD;
 
-    public SidebarPanel(Consumer<NavigationItem> onNavigate) {
+    public SidebarPanel(Consumer<NavigationItem> onNavigate, Runnable onMinimize, Runnable onExit) {
         this.onNavigate = onNavigate;
+        this.onMinimize = onMinimize;
+        this.onExit = onExit;
         setPreferredSize(new Dimension(230, 0));
         setLayout(new BorderLayout());
         putClientProperty(FlatClientProperties.STYLE, ""
@@ -213,8 +217,45 @@ public class SidebarPanel extends JPanel {
         footer.add(divider);
         footer.add(Box.createRigidArea(new Dimension(0, 12)));
         footer.add(statusPanel);
+        footer.add(Box.createRigidArea(new Dimension(0, 14)));
+        footer.add(createWindowButtonsPanel());
 
         return footer;
+    }
+
+    private JPanel createWindowButtonsPanel() {
+        JButton btnMinimize = new JButton("Minimize");
+        btnMinimize.setFont(btnMinimize.getFont().deriveFont(Font.PLAIN, 12f));
+        btnMinimize.setFocusable(false);
+        btnMinimize.putClientProperty(FlatClientProperties.STYLE, "arc: 10;");
+        btnMinimize.addActionListener(e -> {
+            if (onMinimize != null) {
+                onMinimize.run();
+            }
+        });
+
+        JButton btnExit = new JButton("Keluar");
+        btnExit.setFont(btnExit.getFont().deriveFont(Font.BOLD, 12f));
+        btnExit.setFocusable(false);
+        btnExit.putClientProperty(FlatClientProperties.STYLE, ""
+                + "background: #DC3545;"
+                + "foreground: #FFFFFF;"
+                + "hoverBackground: #BB2D3B;"
+                + "arc: 10;"
+        );
+        btnExit.addActionListener(e -> {
+            if (onExit != null) {
+                onExit.run();
+            }
+        });
+
+        JPanel panel = new JPanel(new GridLayout(1, 2, 8, 0));
+        panel.setOpaque(false);
+        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        panel.add(btnMinimize);
+        panel.add(btnExit);
+        return panel;
     }
 
     public void updateServerStatus(boolean isRunning, int port) {
