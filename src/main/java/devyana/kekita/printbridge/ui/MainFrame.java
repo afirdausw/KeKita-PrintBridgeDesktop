@@ -24,6 +24,7 @@ public class MainFrame extends JFrame {
 
     private DashboardView dashboardView;
     private PrinterView printerView;
+    private PrintTextView printTextView;
     private ServerView serverView;
     private LogsView logsView;
     private HelpView helpView;
@@ -73,12 +74,14 @@ public class MainFrame extends JFrame {
 
         dashboardView = new DashboardView(httpService, printerService, this::navigateTo);
         printerView = new PrinterView(printerService);
+        printTextView = new PrintTextView(printerService);
         serverView = new ServerView(httpService);
         logsView = new LogsView();
         helpView = new HelpView();
 
         contentPanel.add(dashboardView, SidebarPanel.NavigationItem.DASHBOARD.name());
         contentPanel.add(printerView, SidebarPanel.NavigationItem.PRINTER.name());
+        contentPanel.add(printTextView, SidebarPanel.NavigationItem.TEXT_PRINT.name());
         contentPanel.add(serverView, SidebarPanel.NavigationItem.SERVER.name());
         contentPanel.add(logsView, SidebarPanel.NavigationItem.LOGS.name());
         contentPanel.add(helpView, SidebarPanel.NavigationItem.HELP.name());
@@ -114,6 +117,8 @@ public class MainFrame extends JFrame {
             dashboardView.refreshData();
         } else if (item == SidebarPanel.NavigationItem.PRINTER) {
             printerView.loadPrinterData();
+        } else if (item == SidebarPanel.NavigationItem.TEXT_PRINT) {
+            printTextView.refreshData();
         } else if (item == SidebarPanel.NavigationItem.SERVER) {
             serverView.refreshData();
         }

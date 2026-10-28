@@ -5,6 +5,19 @@ Format ini mengikuti prinsip [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ---
 
+## [1.2.0] - 2026-10-27
+
+### ✨ Fitur Baru (Added)
+- **Menu Cetak Teks**: textarea bebas dengan tombol Clear dan Cetak, memakai pengaturan printer yang tersimpan (printer default, kertas, logo, laci kasir, auto cut). Ringkasan pengaturan tampil di bawah textarea dan nama printer panjang dipotong (lengkapnya di tooltip).
+- **Tombol Minimize dan Keluar** di sidebar. Minimize menyembunyikan jendela ke System Tray. Keluar memakai konfirmasi, lalu menghentikan HTTP Server dan menutup aplikasi.
+- **Single instance**: membuka PrintBridge lagi dari shortcut hanya menampilkan jendela yang sudah berjalan, tidak membuat proses baru. Port kunci diatur lewat `api.instancePort` (default `47821`).
+- **Halaman Bantuan** berisi panduan mulai cepat, fungsi menu, contoh pemanggilan API dari web, daftar endpoint, pemecahan masalah, dan informasi versi.
+- **`docs/build.bat`**: build rilis satu klik (Maven + jpackage) menghasilkan `dist/PrintBridge/PrintBridge.exe` tanpa memerlukan Java di komputer tujuan.
+
+### 🎨 Perubahan (Changed)
+- Project dibangun dengan **JDK 21** (`pom.xml` source/target 21).
+- Versi aplikasi selalu mengikuti build, bukan nilai lama di `application.json`.
+
 ## [1.0.0] - 2026-07-25
 
 ### ✨ Fitur Baru (Added)

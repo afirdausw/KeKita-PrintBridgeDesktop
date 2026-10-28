@@ -18,6 +18,7 @@ public class SidebarPanel extends JPanel {
     public enum NavigationItem {
         DASHBOARD("Dashboard", NavIcons.Type.DASHBOARD),
         PRINTER("Printer", NavIcons.Type.PRINTER),
+        TEXT_PRINT("Cetak Teks", NavIcons.Type.TEXT_PRINT),
         SERVER("Server", NavIcons.Type.SERVER),
         LOGS("Logs", NavIcons.Type.LOGS),
         HELP("Bantuan", NavIcons.Type.HELP);

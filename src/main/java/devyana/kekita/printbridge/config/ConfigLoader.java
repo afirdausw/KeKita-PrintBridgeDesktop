@@ -24,7 +24,9 @@ public class ConfigLoader {
         if (externalFile.exists()) {
             try {
                 Log.info("Membaca konfigurasi dari file lokal: " + externalFile.getAbsolutePath());
-                return mapper.readValue(externalFile, ApplicationConfig.class);
+                ApplicationConfig external = mapper.readValue(externalFile, ApplicationConfig.class);
+                applyBundledApplicationInfo(mapper, external);
+                return external;
             } catch (IOException e) {
                 Log.error("Gagal membaca file konfigurasi lokal, menggunakan default classpath", e);
             }
@@ -49,6 +51,20 @@ public class ConfigLoader {
         return createDefaultConfig();
     }
 
+    /** Versi dan nama aplikasi selalu mengikuti build, agar upgrade tidak menampilkan versi lama dari file config. */
+    private static void applyBundledApplicationInfo(ObjectMapper mapper, ApplicationConfig target) {
+        try (InputStream input = ConfigLoader.class.getClassLoader().getResourceAsStream(CONFIG_FILE_NAME)) {
+            if (input != null) {
+                ApplicationConfig bundled = mapper.readValue(input, ApplicationConfig.class);
+                if (bundled.getApplication() != null) {
+                    target.setApplication(bundled.getApplication());
+                }
+            }
+        } catch (IOException e) {
+            Log.warn("Gagal membaca info aplikasi bawaan: " + e.getMessage());
+        }
+    }
+
     public static boolean save(ApplicationConfig config) {
         ObjectMapper mapper = new ObjectMapper();
         mapper.enable(SerializationFeature.INDENT_OUTPUT);
@@ -69,7 +85,7 @@ public class ConfigLoader {
 
         ApplicationInfo info = new ApplicationInfo();
         info.setName("PrintBridge");
-        info.setVersion("1.0.0");
+        info.setVersion("1.2.0");
         config.setApplication(info);
 
         ApiConfig api = new ApiConfig();

@@ -11,7 +11,7 @@ rem Pindah ke root project (folder di atas docs\)
 cd /d "%~dp0.."
 
 set APP_NAME=PrintBridge
-set APP_VERSION=1.0.0
+set APP_VERSION=1.2.0
 set MAIN_CLASS=devyana.kekita.printbridge.Main
 set ICON=src\main\resources\icons\icon.ico
 set STAGE=%TEMP%\pbstage

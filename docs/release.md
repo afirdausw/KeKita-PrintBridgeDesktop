@@ -37,7 +37,7 @@ Cara manual dalam 2 langkah:
    ```
 2. **Buat paket `.exe` portable** (Git Bash, di root project):
    ```bash
-   rm -rf dist && mkdir -p /tmp/pbstage dist && cp target/printbridge-1.0-SNAPSHOT.jar /tmp/pbstage/ && jpackage --type app-image --name PrintBridge --app-version 1.0.0 --input /tmp/pbstage --main-jar printbridge-1.0-SNAPSHOT.jar --main-class devyana.kekita.printbridge.Main --icon src/main/resources/icons/icon.ico --dest dist --add-modules java.base,java.desktop,java.instrument,java.management,java.naming,java.security.jgss,java.sql,java.logging,java.xml,jdk.unsupported,jdk.crypto.ec --jlink-options "--strip-debug --no-header-files --no-man-pages --compress=0"
+   rm -rf dist && mkdir -p /tmp/pbstage dist && cp target/printbridge-1.2.0.jar /tmp/pbstage/ && jpackage --type app-image --name PrintBridge --app-version 1.2.0 --input /tmp/pbstage --main-jar printbridge-1.2.0.jar --main-class devyana.kekita.printbridge.Main --icon src/main/resources/icons/icon.ico --dest dist --add-modules java.base,java.desktop,java.instrument,java.management,java.naming,java.security.jgss,java.sql,java.logging,java.xml,jdk.unsupported,jdk.crypto.ec --jlink-options "--strip-debug --no-header-files --no-man-pages --compress=0"
    ```
 
 Hasil: folder **`dist/PrintBridge/`** (± 60 MB) berisi `PrintBridge.exe` + Java bawaan. Komputer tujuan **tidak perlu install Java**.
@@ -64,7 +64,7 @@ mvn clean package
 
 Hasil build di `target/`:
 ```text
-target/printbridge-1.0-SNAPSHOT.jar
+target/printbridge-1.2.0.jar
 ```
 
 ---
@@ -80,14 +80,14 @@ Gunakan perintah pada bagian **Quick Release** di atas.
 ```powershell
 Remove-Item -Recurse -Force dist, $env:TEMP\pbstage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory dist, $env:TEMP\pbstage | Out-Null
-Copy-Item target\printbridge-1.0-SNAPSHOT.jar $env:TEMP\pbstage\
+Copy-Item target\printbridge-1.2.0.jar $env:TEMP\pbstage\
 
 jpackage `
   --type app-image `
   --name PrintBridge `
-  --app-version 1.0.0 `
+  --app-version 1.2.0 `
   --input $env:TEMP\pbstage `
-  --main-jar printbridge-1.0-SNAPSHOT.jar `
+  --main-jar printbridge-1.2.0.jar `
   --main-class devyana.kekita.printbridge.Main `
   --icon src\main\resources\icons\icon.ico `
   --dest dist `
@@ -100,7 +100,7 @@ jpackage `
 - **`--add-modules`** membatasi runtime ke modul yang dibutuhkan saja. Tanpa ini ukuran menjadi ± 157 MB (JDK Liberica Full membawa JavaFX).
 - Jika dependensi berubah, cek ulang modul yang dibutuhkan:
   ```bash
-  jdeps --multi-release 15 --ignore-missing-deps --print-module-deps target/printbridge-1.0-SNAPSHOT.jar
+  jdeps --multi-release 15 --ignore-missing-deps --print-module-deps target/printbridge-1.2.0.jar
   ```
   Lalu tambahkan hasilnya ke `--add-modules` (modul `java.logging`, `java.xml`, `jdk.unsupported`, `jdk.crypto.ec` tetap dipertahankan untuk Jetty/logging/HTTPS).
 
@@ -118,10 +118,10 @@ jpackage `
 Untuk installer dengan shortcut Start Menu / Desktop, instal **WiX Toolset 3.x** terlebih dahulu, lalu ganti `--type app-image` dengan `--type exe` dan tambahkan `--win-shortcut --win-menu --win-per-user-install`:
 
 ```bash
-jpackage --type exe --name PrintBridge --app-version 1.0.0 --input /tmp/pbstage --main-jar printbridge-1.0-SNAPSHOT.jar --main-class devyana.kekita.printbridge.Main --icon src/main/resources/icons/icon.ico --dest dist --win-shortcut --win-menu --win-per-user-install --add-modules java.base,java.desktop,java.instrument,java.management,java.naming,java.security.jgss,java.sql,java.logging,java.xml,jdk.unsupported,jdk.crypto.ec
+jpackage --type exe --name PrintBridge --app-version 1.2.0 --input /tmp/pbstage --main-jar printbridge-1.2.0.jar --main-class devyana.kekita.printbridge.Main --icon src/main/resources/icons/icon.ico --dest dist --win-shortcut --win-menu --win-per-user-install --add-modules java.base,java.desktop,java.instrument,java.management,java.naming,java.security.jgss,java.sql,java.logging,java.xml,jdk.unsupported,jdk.crypto.ec
 ```
 
-Hasil: `dist/PrintBridge-1.0.0.exe`. Opsi `--win-per-user-install` memasang ke folder user sehingga config tetap bisa ditulis.
+Hasil: `dist/PrintBridge-1.2.0.exe`. Opsi `--win-per-user-install` memasang ke folder user sehingga config tetap bisa ditulis.
 
 ---
 

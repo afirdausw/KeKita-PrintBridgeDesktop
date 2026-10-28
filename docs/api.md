@@ -33,7 +33,7 @@ Mengembalikan informasi status aplikasi dan versi PrintBridge.
   "message": "PrintBridge is running",
   "data": {
     "name": "PrintBridge",
-    "version": "1.0.0"
+    "version": "1.2.0"
   }
 }
 ```

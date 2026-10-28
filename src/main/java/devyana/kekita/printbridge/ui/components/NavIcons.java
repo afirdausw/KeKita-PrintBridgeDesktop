@@ -8,7 +8,7 @@ import java.awt.geom.RoundRectangle2D;
 public class NavIcons {
 
     public enum Type {
-        DASHBOARD, PRINTER, SERVER, LOGS, HELP
+        DASHBOARD, PRINTER, TEXT_PRINT, SERVER, LOGS, HELP
     }
 
     public static Icon get(Type type) {
@@ -41,6 +41,7 @@ public class NavIcons {
             switch (type) {
                 case DASHBOARD -> paintDashboard(g2);
                 case PRINTER -> paintPrinter(g2);
+                case TEXT_PRINT -> paintTextPrint(g2);
                 case SERVER -> paintServer(g2);
                 case LOGS -> paintLogs(g2);
                 case HELP -> paintHelp(g2);
@@ -65,6 +66,16 @@ public class NavIcons {
             g2.draw(new RoundRectangle2D.Float(2, 5, 14, 8, 3, 3));
             // Paper out bottom
             g2.fillRect(5, 11, 8, 5);
+        }
+
+        private void paintTextPrint(Graphics2D g2) {
+            // Kertas dengan baris teks
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.draw(new RoundRectangle2D.Float(2, 1, 14, 16, 3, 3));
+            g2.drawLine(5, 5, 13, 5);
+            g2.drawLine(5, 8, 13, 8);
+            g2.drawLine(5, 11, 13, 11);
+            g2.drawLine(5, 14, 10, 14);
         }
 
         private void paintServer(Graphics2D g2) {
