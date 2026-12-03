@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrintBridge — Mockup UI</title>
+<style>
+@font-face{font-family:"Reddit Sans";src:url("../src/main/resources/fonts/RedditSans-Regular.ttf");font-weight:100 900}
+:root{
+  --bg:#0c0e12; --win:#12151b; --side:#0f1217; --card:#171b23; --card2:#1d222c; --line:#262c38;
+  --text:#e8eaf0; --muted:#8a93a6; --faint:#5d6576;
+  --accent:#5b8cff; --accent-soft:rgba(91,140,255,.14);
+  --ok:#34d399; --ok-soft:rgba(52,211,153,.14); --err:#f87171; --err-soft:rgba(248,113,113,.14);
+  --warn:#fbbf24; --warn-soft:rgba(251,191,36,.14);
+  --r:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:radial-gradient(1200px 600px at 20% -10%,#1a2236 0,var(--bg) 60%);color:var(--text);
+  font:14px/1.5 "Reddit Sans",system-ui,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* window */
+.win{width:min(1040px,100%);height:min(680px,calc(100vh - 48px));background:var(--win);border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.55);display:flex;flex-direction:column;overflow:hidden}
+.titlebar{height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 14px;
+  background:var(--side);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.titlebar b{color:var(--text);font-weight:600;margin-left:8px}
+.tb-l{display:flex;align-items:center}
+.logo-dot{width:16px;height:16px;border-radius:5px;background:linear-gradient(135deg,var(--accent),#8b5cf6)}
+.wc{display:flex}.wc span{width:42px;height:30px;display:grid;place-items:center;border-radius:6px;color:var(--muted)}
+.wc span:hover{background:var(--card2)}.wc span:last-child:hover{background:#c42b1c;color:#fff}
+.wc svg{width:14px;height:14px}
+.body{flex:1;display:flex;min-height:0}
+
+/* sidebar */
+.side{width:220px;background:var(--side);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.brand .mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#8b5cf6);display:grid;place-items:center;color:#fff}
+.brand strong{display:block;font-size:15px;line-height:1.2}.brand small{color:var(--faint);font-size:11px}
+.nav{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:9px;color:var(--muted);border:0;background:none;width:100%;text-align:left}
+.nav:hover{background:var(--card);color:var(--text)}
+.nav.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.spacer{flex:1}
+.side-status{margin:8px 4px 0;padding:12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.side-status .row{display:flex;align-items:center;gap:8px;color:var(--text);font-weight:600;font-size:13px;margin-bottom:2px}
+
+/* main */
+.main{flex:1;overflow:auto;padding:26px 30px}
+.main::-webkit-scrollbar{width:10px}.main::-webkit-scrollbar-thumb{background:var(--line);border-radius:10px;border:2px solid var(--win)}
+.view{display:none;animation:in .25s ease}.view.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:2px 0 22px}
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:1fr 1fr}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.card h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);font-weight:600;margin-bottom:12px}
+.mt{margin-top:14px}
+
+/* dot + badges */
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:pulse 2s infinite;flex:none}
+.dot.off{background:var(--err);animation:none;box-shadow:none}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;background:var(--card2);color:var(--muted)}
+.b-bt{background:var(--accent-soft);color:var(--accent)}.b-usb{background:var(--warn-soft);color:var(--warn)}
+.b-lan{background:var(--ok-soft);color:var(--ok)}.b-virt{background:rgba(139,92,246,.15);color:#a78bfa}
+.b-err{background:var(--err-soft);color:var(--err)}.b-ok{background:var(--ok-soft);color:var(--ok)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:9px 15px;border-radius:9px;border:1px solid var(--line);background:var(--card2);font-weight:600;transition:.15s}
+.btn:hover{border-color:var(--faint)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}.btn.pri:hover{filter:brightness(1.1)}
+.btn.danger{background:var(--err-soft);border-color:transparent;color:var(--err)}
+.btn.sm{padding:6px 11px;font-size:12px}
+.btn.ghost{background:none}
+
+/* hero */
+.hero{display:flex;align-items:center;justify-content:space-between;gap:20px;
+  background:linear-gradient(135deg,rgba(91,140,255,.12),rgba(139,92,246,.08));}
+.hero .big{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:700}
+.url{display:flex;align-items:center;gap:8px;margin-top:8px;font-family:Consolas,monospace;font-size:13px;color:var(--muted)}
+.url code{background:var(--bg);padding:4px 10px;border-radius:7px;border:1px solid var(--line);color:var(--text)}
+.stat .n{font-size:28px;font-weight:700;letter-spacing:-.02em}.stat .l{color:var(--muted);font-size:12px}
+
+/* lists */
+.plist{display:flex;flex-direction:column;gap:8px}
+.printer{display:flex;align-items:center;gap:14px;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card2);cursor:pointer;transition:.15s}
+.printer:hover{border-color:var(--faint)}
+.printer.sel{border-color:var(--accent);background:var(--accent-soft)}
+.printer .ic{width:38px;height:38px;border-radius:10px;background:var(--bg);display:grid;place-items:center;color:var(--muted)}
+.printer.sel .ic{color:var(--accent)}
+.printer .nm{font-weight:600}.printer .ds{font-size:12px;color:var(--muted)}
+.printer .info{flex:1;min-width:0}.printer .info>*{overflow-wrap:anywhere}
+.radio{width:18px;height:18px;border-radius:50%;border:2px solid var(--faint);display:grid;place-items:center}
+.printer.sel .radio{border-color:var(--accent)}.printer.sel .radio::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+
+/* controls */
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;padding:7px 22px;white-space:nowrap;border-radius:7px;color:var(--muted);font-weight:600}
+.seg button.on{background:var(--accent);color:#fff}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:12px;color:var(--muted);font-weight:600}
+.inp{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 12px;outline:0;width:100%}
+.inp:focus{border-color:var(--accent)}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.tg:last-child{border:0;padding-bottom:0}.tg:first-of-type{padding-top:0}
+.tg b{display:block;font-weight:600}.tg small{color:var(--muted)}
+.sw{width:42px;height:24px;border-radius:99px;background:var(--line);position:relative;border:0;transition:.2s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:var(--accent)}.sw.on::after{left:21px}
+
+/* endpoint & code */
+.ep{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-family:Consolas,monospace;font-size:13px}
+.ep:last-child{border:0}.ep span:last-child{margin-left:auto;font-family:"Reddit Sans",sans-serif;color:var(--muted);font-size:12px}
+.m{width:50px;text-align:center;border-radius:6px;font-size:11px;font-weight:700;padding:2px 0}
+.m.get{background:var(--ok-soft);color:var(--ok)}.m.post{background:var(--accent-soft);color:var(--accent)}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;font:12.5px/1.6 Consolas,monospace;color:#b8c2d8;overflow:auto}
+
+/* table */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.08em;padding:0 10px 10px;font-weight:600}
+.tbl td{padding:10px;border-top:1px solid var(--line)}.tbl td:first-child{font-family:Consolas,monospace;color:var(--muted);white-space:nowrap}
+.chips{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:none;border-radius:99px;padding:5px 14px;color:var(--muted);font-size:12px;font-weight:600}
+.chip.on{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.toolbar{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+
+/* receipt */
+.print-wrap{display:grid;grid-template-columns:1fr 300px;gap:14px}
+textarea.inp{min-height:260px;resize:vertical;font-family:Consolas,monospace;font-size:13px}
+.paper{background:#fbfaf3;color:#222;border-radius:4px;padding:18px 16px;font:12px/1.45 Consolas,monospace;white-space:pre-wrap;min-height:260px;
+  box-shadow:0 8px 24px rgba(0,0,0,.4);margin:0 auto;transition:width .2s;
+  mask:linear-gradient(#000,#000) top/100% calc(100% - 8px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/12px 8px repeat-x}
+.paper.p58{width:210px}.paper.p80{width:280px}
+
+/* toast + modal */
+.toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,20px);opacity:0;background:var(--card2);border:1px solid var(--line);
+  padding:11px 18px;border-radius:10px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);transition:.25s;pointer-events:none;display:flex;gap:10px;align-items:center;z-index:9}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:8;backdrop-filter:blur(3px)}
+.modal.show{display:grid}
+.mbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;width:360px;max-width:92vw}
+.mbox header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.mbox header b{display:flex;gap:8px;align-items:center}
+.hint{color:var(--faint);font-size:12px;margin-top:10px}
+.empty{color:var(--faint);text-align:center;padding:26px 0}
+@media (max-width:900px){.g3,.g2,.print-wrap{grid-template-columns:1fr}.side{width:68px}.side .t,.brand div,.side-status{display:none}}
+</style>
+</head>
+<body>
+
+<div class="win">
+  <div class="titlebar">
+    <div class="tb-l"><span class="logo-dot"></span><b>PrintBridge</b></div>
+    <div class="wc">
+      <span><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></span>
+      <span><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></svg></span>
+      <span title="Ditutup ke tray"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+    </div>
+  </div>
+
+  <div class="body">
+    <aside class="side">
+      <div class="brand">
+        <div class="mark"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg></div>
+        <div><strong>PrintBridge</strong><small>v1.2.0</small></div>
+      </div>
+      <button class="nav on" data-v="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span class="t">Dashboard</span></button>
+      <button class="nav" data-v="printer"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="2" y="9" width="20" height="9" rx="2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg><span class="t">Printer</span></button>
+      <button class="nav" data-v="print"><svg viewBox="0 0 24 24"><path d="M4 4h16v16l-3-2-3 2-3-2-3 2-4 2zM8 9h8M8 13h5"/></svg><span class="t">Cetak Teks</span></button>
+      <button class="nav" data-v="server"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg><span class="t">Server</span></button>
+      <button class="nav" data-v="logs"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg><span class="t">Log</span></button>
+      <div class="spacer"></div>
+      <button class="nav" data-v="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg><span class="t">Bantuan</span></button>
+      <div class="side-status"><div class="row"><span class="dot js-dot"></span><span class="js-state">Berjalan</span></div><span class="js-url">127.0.0.1:8080</span></div>
+    </aside>
+
+    <main class="main">
+
+      <!-- DASHBOARD -->
+      <section class="view on" id="v-dashboard">
+        <h1>Dashboard</h1><p class="sub">Ringkasan layanan dan printer aktif.</p>
+        <div class="card hero">
+          <div>
+            <div class="big"><span class="dot js-dot"></span><span class="js-state">Berjalan</span></div>
+            <div class="url"><code class="js-url-full">http://127.0.0.1:8080</code>
+              <button class="btn sm ghost" data-copy="http://127.0.0.1:8080"><svg viewBox="0 0 24 24" style="width:14px;height:14px"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Salin</button></div>
+          </div>
+          <button class="btn danger js-toggle">Hentikan Layanan</button>
+        </div>
+        <div class="grid g3 mt">
+          <div class="card stat"><div class="n" id="s-jobs">128</div><div class="l">Cetakan hari ini</div></div>
+          <div class="card stat"><div class="n">0</div><div class="l">Antrean cetak</div></div>
+          <div class="card stat"><div class="n">99,2%</div><div class="l">Tingkat berhasil</div></div>
+        </div>
+        <div class="grid g2 mt">
+          <div class="card">
+            <h3>Printer aktif</h3>
+            <div class="printer sel" style="cursor:default"><div class="ic"><svg viewBox="0 0 24 24"><path d="M7 8l10 8-5 4V4l5 4L7 16"/></svg></div>
+              <div class="info"><div class="nm js-active-name">COM9 (Standard Serial over Bluetooth link)</div><div class="ds"><span class="js-active-paper">80 mm</span> · Auto cut aktif</div></div></div>
+            <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri js-test"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M4 9h16v9H4zM8 14h8v7H8z"/></svg>Test Print</button>
+              <button class="btn" data-go="printer">Ganti printer</button></div>
+          </div>
+          <div class="card">
+            <h3>Aktivitas terbaru</h3>
+            <table class="tbl" id="recent"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRINTER -->
+      <section class="view" id="v-printer">
+        <div class="toolbar"><div><h1>Printer</h1><p class="sub">Pilih printer aktif dan atur pengaturan cetak.</p></div>
+          <button class="btn js-rescan"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>Cari ulang</button></div>
+        <div class="grid g2" style="grid-template-columns:minmax(0,1.2fr) minmax(290px,1fr)">
+          <div class="card"><h3>Printer terdeteksi</h3><div class="plist" id="plist"></div>
+            <div style="display:flex;gap:8px;margin-top:14px"><input class="inp" id="lan" placeholder="Tambah printer LAN, mis. 192.168.1.200:9100"><button class="btn" id="addlan">Tambah</button></div></div>
+          <div>
+            <div class="card"><h3>Ukuran kertas</h3>
+              <div class="seg" id="paper"><button data-p="58">58 mm</button><button data-p="80" class="on">80 mm</button></div>
+              <p class="hint">Lebar baris: <b id="cols">48</b> kolom.</p></div>
+            <div class="card mt"><h3>Opsi cetak</h3>
+              <div class="tg"><div><b>Cetak logo</b><small>Di awal struk</small></div><button class="sw on"></button></div>
+              <div class="tg"><div><b>Auto cut</b><small>Potong kertas otomatis</small></div><button class="sw on"></button></div>
+              <div class="tg"><div><b>Buka laci kasir</b><small>Pulsa laci setelah cetak</small></div><button class="sw"></button></div>
+              <div class="tg"><div><b>Sambung ulang otomatis</b><small>Saat printer terputus</small></div><button class="sw"></button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRINT TEXT -->
+      <section class="view" id="v-print">
+        <h1>Cetak Teks</h1><p class="sub">Kirim teks langsung ke printer aktif.</p>
+        <div class="print-wrap">
+          <div class="card"><div class="field"><label>Teks struk</label>
+            <textarea class="inp" id="txt">TOKO SEJAHTERA
+Jl. Merdeka No. 10
+--------------------------------
+Kopi Susu          2   30.000
+Roti Bakar         1   18.000
+--------------------------------
+TOTAL                  48.000
+Terima kasih!</textarea></div>
+            <button class="btn pri js-print"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M4 9h16v9H4zM8 14h8v7H8z"/></svg>Cetak</button></div>
+          <div class="card"><h3>Pratinjau</h3><div class="paper p80" id="paperv"></div></div>
+        </div>
+      </section>
+
+      <!-- SERVER -->
+      <section class="view" id="v-server">
+        <h1>Server</h1><p class="sub">Pengaturan REST API lokal.</p>
+        <div class="grid g2">
+          <div class="card"><h3>Layanan</h3>
+            <div class="field"><label>Port</label><input class="inp" value="8080" style="max-width:140px"></div>
+            <div style="display:flex;gap:8px;margin-bottom:6px"><button class="btn pri js-toggle">Hentikan Layanan</button></div>
+            <div class="tg" style="margin-top:12px"><div><b>Jalankan saat Windows login</b><small>Autostart</small></div><button class="sw on"></button></div>
+            <div class="tg"><div><b>Tutup ke System Tray</b><small>Aplikasi tetap berjalan</small></div><button class="sw on"></button></div>
+            <div class="tg"><div><b>Hanya localhost</b><small>Tidak terbuka ke jaringan (127.0.0.1)</small></div><button class="sw on"></button></div>
+          </div>
+          <div class="card"><h3>Endpoint</h3>
+            <div class="ep"><span class="m get">GET</span>/status<span>Status layanan</span></div>
+            <div class="ep"><span class="m get">GET</span>/printers<span>Daftar printer</span></div>
+            <div class="ep"><span class="m post">POST</span>/print<span>Cetak data</span></div>
+            <div class="ep"><span class="m post">POST</span>/test<span>Test print</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LOGS -->
+      <section class="view" id="v-logs">
+        <div class="toolbar"><div><h1>Log</h1><p class="sub">Riwayat aktivitas aplikasi.</p></div>
+          <div style="display:flex;gap:8px"><button class="btn sm" data-toast="Log diekspor">Ekspor</button><button class="btn sm danger" id="clr">Bersihkan</button></div></div>
+        <div class="chips" id="chips"><button class="chip on" data-f="all">Semua</button><button class="chip" data-f="ok">Berhasil</button><button class="chip" data-f="err">Gagal</button><button class="chip" data-f="info">Info</button></div>
+        <div class="card"><table class="tbl"><thead><tr><th>Waktu</th><th>Printer</th><th>Status</th><th>Pesan</th></tr></thead><tbody id="logb"></tbody></table><div class="empty" id="logempty" hidden>Belum ada log.</div></div>
+      </section>
+
+      <!-- HELP -->
+      <section class="view" id="v-help">
+        <h1>Bantuan</h1><p class="sub">Cara memakai PrintBridge dari aplikasi web.</p>
+        <div class="card"><h3>Contoh cetak dari browser</h3>
+<pre>fetch("http://127.0.0.1:8080/print", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    printer: "COM9",
+    text: "Halo dari web!"
+  })
+});</pre>
+          <button class="btn sm mt" data-copy='fetch("http://127.0.0.1:8080/print", { method: "POST", body: JSON.stringify({ text: "Halo" }) })'>Salin kode</button></div>
+        <div class="card mt"><h3>Format respons</h3><pre>{ "success": true, "message": "Print success", "data": null }</pre></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="mbox">
+  <header><b><svg viewBox="0 0 24 24"><path d="M4 4h16v16l-3-2-3 2-3-2-3 2-4 2z"/></svg>Virtual Printer — Pratinjau</b><button class="btn sm ghost" id="mclose">Tutup</button></header>
+  <div class="paper p80" id="mpaper"></div><p class="hint" style="text-align:center">Simulasi berhasil</p>
+</div></div>
+<div class="toast" id="toast"><span class="dot"></span><span id="tmsg"></span></div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const state={running:true,paper:80,printer:"COM9 (Standard Serial over Bluetooth link)"};
+const printers=[
+ {n:"Virtual Printer (Simulasi/Preview)",t:"Virtual",c:"b-virt",d:"Pratinjau di layar, tanpa kertas",i:"M4 4h16v16l-3-2-3 2-3-2-3 2-4 2z"},
+ {n:"COM9 (Standard Serial over Bluetooth link)",t:"Bluetooth",c:"b-bt",d:"Serial SPP · 9600 baud",i:"M7 8l10 8-5 4V4l5 4L7 16"},
+ {n:"POS-80C",t:"USB",c:"b-usb",d:"Windows Spooler · RAW",i:"M12 3v12M8 7l4-4 4 4M5 21h14"},
+ {n:"192.168.1.200:9100",t:"LAN",c:"b-lan",d:"Jaringan · TCP 9100",i:"M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18M12 3a9 9 0 1 0 0 18"}
+];
+let logs=[
+ ["10:42:18","COM9","ok","Pencetakan berhasil diproses"],
+ ["10:41:56","COM9","ok","Test print berhasil"],
+ ["10:35:02","POS-80C","err","Windows Spooler Printer tidak ditemukan"],
+ ["10:30:11","—","info","HTTP Server berjalan di port 8080"],
+ ["10:30:10","—","info","Aplikasi dimulai"]
+];
+const stMap={ok:["b-ok","Berhasil"],err:["b-err","Gagal"],info:["","Info"]};
+
+function toast(m){$("#tmsg").textContent=m;const t=$("#toast");t.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove("show"),2200)}
+function go(v){$$(".view").forEach(e=>e.classList.toggle("on",e.id==="v-"+v));$$(".nav").forEach(e=>e.classList.toggle("on",e.dataset.v===v))}
+function renderRunning(){
+  $$(".js-dot").forEach(e=>e.classList.toggle("off",!state.running));
+  $$(".js-state").forEach(e=>e.textContent=state.running?"Berjalan":"Berhenti");
+  $$(".js-toggle").forEach(e=>{e.textContent=state.running?"Hentikan Layanan":"Jalankan Layanan";e.classList.toggle("danger",state.running);e.classList.toggle("pri",!state.running)});
+}
+function renderPrinters(){
+  $("#plist").innerHTML=printers.map(p=>`<div class="printer ${p.n===state.printer?"sel":""}" data-n="${p.n}">
+   <div class="ic"><svg viewBox="0 0 24 24"><path d="${p.i}"/></svg></div>
+   <div class="info"><div class="nm">${p.n}</div><div class="ds">${p.d}</div></div>
+   <span class="badge ${p.c}">${p.t}</span><span class="radio"></span></div>`).join("");
+  $(".js-active-name").textContent=state.printer;
+}
+function renderLogs(f="all"){
+  const rows=logs.filter(l=>f==="all"||l[2]===f);
+  $("#logb").innerHTML=rows.map(l=>`<tr><td>${l[0]}</td><td>${l[1]}</td><td><span class="badge ${stMap[l[2]][0]}">${stMap[l[2]][1]}</span></td><td>${l[3]}</td></tr>`).join("");
+  $("#logempty").hidden=rows.length>0;
+  $("#recent").innerHTML=logs.slice(0,4).map(l=>`<tr><td style="padding:7px 8px 7px 0;border:0">${l[0]}</td><td style="padding:7px 0;border:0;font-family:inherit;color:var(--text)">${l[3]}</td></tr>`).join("");
+}
+function addLog(p,s,m){const d=new Date();logs.unshift([d.toTimeString().slice(0,8),p,s,m]);renderLogs($(".chip.on").dataset.f)}
+function receipt(){const w=state.paper===80?48:32;const line="*".repeat(w);return `${line}\n${"PRINT TEST".padStart((w+10)/2)}\n${"PrintBridge".padStart((w+11)/2)}\n${"Paper "+state.paper+" mm".padStart(0)}\n${"Status: OK".padStart((w+10)/2)}\n${line}`}
+function fakePrint(text){
+  addLog(state.printer.split(" ")[0],"ok",text?"Pencetakan berhasil diproses":"Test print berhasil");
+  if(state.printer.startsWith("Virtual")){const m=$("#mpaper");m.className="paper p"+state.paper;m.textContent=text||receipt();$("#modal").classList.add("show")}
+  else toast(text?"Dikirim ke printer":"Test print dikirim")
+}
+function paperv(){const e=$("#paperv");e.className="paper p"+state.paper;e.textContent=$("#txt").value}
+
+document.addEventListener("click",e=>{
+  const t=e.target;
+  let b;
+  if(b=t.closest(".nav"))go(b.dataset.v);
+  else if(b=t.closest("[data-go]"))go(b.dataset.go);
+  else if(b=t.closest(".js-toggle")){state.running=!state.running;renderRunning();toast(state.running?"Layanan dijalankan":"Layanan dihentikan");addLog("—","info",state.running?"HTTP Server dijalankan":"HTTP Server dihentikan")}
+  else if(b=t.closest(".js-test"))fakePrint();
+  else if(b=t.closest(".js-print"))fakePrint($("#txt").value);
+  else if(b=t.closest(".printer[data-n]")){state.printer=b.dataset.n;renderPrinters();toast("Printer aktif diganti")}
+  else if(b=t.closest("#paper button")){state.paper=+b.dataset.p;$$("#paper button").forEach(x=>x.classList.toggle("on",x===b));$("#cols").textContent=state.paper===80?48:32;$(".js-active-paper").textContent=state.paper+" mm";paperv()}
+  else if(b=t.closest(".sw"))b.classList.toggle("on");
+  else if(b=t.closest(".chip")){$$(".chip").forEach(x=>x.classList.toggle("on",x===b));renderLogs(b.dataset.f)}
+  else if(b=t.closest("[data-copy]")){navigator.clipboard&&navigator.clipboard.writeText(b.dataset.copy).catch(()=>{});toast("Disalin")}
+  else if(b=t.closest("[data-toast]"))toast(b.dataset.toast);
+  else if(t.closest("#clr")){logs=[];renderLogs($(".chip.on").dataset.f)}
+  else if(t.closest("#mclose")||t.id==="modal")$("#modal").classList.remove("show");
+  else if(t.closest(".js-rescan"))toast("Mencari printer…");
+  else if(t.closest("#addlan")){const v=$("#lan").value.trim();if(v){printers.push({n:v,t:"LAN",c:"b-lan",d:"Jaringan · TCP",i:printers[3].i});$("#lan").value="";renderPrinters();toast("Printer LAN ditambahkan")}}
+});
+$("#txt").addEventListener("input",paperv);
+renderRunning();renderPrinters();renderLogs();paperv();
+</script>
+</body>
+</html>

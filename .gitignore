@@ -1,35 +1,24 @@
-target/
-!.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+# --- Node / SvelteKit ---
+node_modules/
+/build/
+/.svelte-kit/
+/package/
+.env
+.env.*
+!.env.example
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
 
-### IntelliJ IDEA ###
-.idea/
-*.iws
-*.iml
-*.ipr
+# --- Rust / Tauri (lihat juga src-tauri/.gitignore) ---
+/src-tauri/target/
 
-### Eclipse ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
+# --- Hasil rilis & berkas lokal ---
 /dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
+/scratch/
+*.log
 
-### VS Code ###
-.vscode/
-
-### Mac OS ###
+# --- Editor & OS ---
+.idea/
+*.iml
 .DS_Store
+Thumbs.db

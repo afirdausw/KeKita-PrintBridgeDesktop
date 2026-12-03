@@ -1,168 +1,170 @@
-# Dokumentasi REST API - PrintBridge Desktop
+# REST API
 
-PrintBridge menyediakan Local REST API berbasis HTTP yang berjalan di port default `8080` (dapat dikonfigurasi). API ini dirancang untuk diakses oleh aplikasi Web POS, Kasir, atau sistem eksternal tanpa memerlukan instalasi driver printer khusus.
+PrintBridge menjalankan server HTTP lokal untuk aplikasi web. Endpoint dan format respons sama dengan versi 1 (Java),
+jadi aplikasi web yang sudah terhubung tidak perlu diubah.
 
----
+- **Base URL:** `http://127.0.0.1:8080` (port bisa diubah di halaman **Server**)
+- **Akses:** hanya dari komputer yang sama (127.0.0.1). Bisa dibuka ke jaringan dengan mematikan opsi
+  **Hanya localhost** di halaman Server.
+- **CORS:** semua origin diizinkan, termasuk header Private Network Access, jadi halaman **HTTPS** bisa memanggil
+  `http://127.0.0.1` dari Chrome/Edge versi baru.
+- **Batas body:** 10 MB.
 
-## 📌 Base URL
-```http
-http://127.0.0.1:8080
+## Format respons
+
+Semua endpoint membalas JSON yang sama:
+
+```json
+{ "success": true, "message": "Print success", "data": null }
 ```
-*Atau `http://localhost:8080`*
+
+Saat gagal, `success` bernilai `false` dan `message` berisi alasan yang bisa dibaca manusia (tanpa stacktrace).
+
+| Kode HTTP | Arti |
+|---|---|
+| 200 | Berhasil |
+| 400 | Request tidak valid (mis. body kosong, tidak ada `data`/`text`) |
+| 404 | Endpoint tidak ada |
+| 500 | Gagal mencetak (printer tidak ditemukan, mati, timeout, dan sebagainya) |
+
+## Memilih printer
+
+Field `printer` (atau query `?printer=`) menerima:
+
+| Nilai | Jenis |
+|---|---|
+| `Virtual Printer (Simulasi/Preview)` | Pratinjau di layar, tanpa kertas |
+| `COM9` atau `COM9 (Standard Serial over Bluetooth link)` | Serial / Bluetooth SPP, 9600 baud |
+| `192.168.1.200` atau `192.168.1.200:9100` | Printer LAN (raw TCP, port bawaan 9100) |
+| Nama printer Windows, mis. `POS-80C` | USB lewat Windows Spooler (mode RAW) |
+
+Kalau `printer` kosong, dipakai **printer aktif** dari halaman Printer. Kalau itu juga kosong, dipakai Virtual Printer.
+
+Setiap cetakan otomatis ditambah **logo** (di awal), **pulsa laci kasir**, dan **potong kertas** (di akhir)
+sesuai pengaturan di halaman Printer, kecuali `/openDrawer`.
+
+Tugas ke printer yang sama diproses **bergantian (antrean)**, jadi dua request bersamaan tidak berebut port.
 
 ---
 
-## 🌐 Fitur CORS (Cross-Origin Resource Sharing)
-PrintBridge secara otomatis mengaktifkan **CORS All Origins (`*`)**, sehingga aplikasi Web POS berbasis browser (React, Vue, Angular, PHP, HTML/JS) dari origin mana pun dapat melakukan HTTP Request tanpa terhalang browser CORS policy.
+## `GET|POST /status`
 
----
+Cek apakah PrintBridge berjalan.
 
-## 📋 Daftar Endpoint
-
-### 1. Cek Status Service
-Mengembalikan informasi status aplikasi dan versi PrintBridge.
-
-* **URL**: `/status`
-* **Method**: `GET` | `POST`
-* **Headers**: `Accept: application/json`
-
-#### Response (`200 OK`):
 ```json
 {
   "success": true,
   "message": "PrintBridge is running",
-  "data": {
-    "name": "PrintBridge",
-    "version": "1.2.0"
-  }
+  "data": { "application": "PrintBridge", "version": "2.0.0" }
 }
 ```
 
----
+## `GET|POST /printers`
 
-### 2. Daftar Printer Terdeteksi
-Mengambil seluruh daftar printer Windows (Print Spooler) dan Bluetooth Serial COM Ports yang siap digunakan.
+Daftar printer yang terdeteksi. `default: true` menandai printer aktif.
 
-* **URL**: `/printers`
-* **Method**: `GET` | `POST`
-* **Headers**: `Accept: application/json`
-
-#### Response (`200 OK`):
 ```json
 {
   "success": true,
   "message": "Printer list",
   "data": [
-    {
-      "name": "POS-80 (Bluetooth)",
-      "type": "Bluetooth / Serial (COM9)",
-      "default": true
-    },
-    {
-      "name": "EPSON TM-T82 Receipt",
-      "type": "Windows Spooler",
-      "default": false
-    }
+    { "name": "Virtual Printer (Simulasi/Preview)", "type": "virtual", "detail": "Pratinjau di layar, tanpa kertas", "default": false },
+    { "name": "COM9 (Standard Serial over Bluetooth link)", "type": "bluetooth", "detail": "Bluetooth SPP · 9600 baud", "default": true },
+    { "name": "POS-80C", "type": "usb", "detail": "Windows Spooler · RAW", "default": false },
+    { "name": "192.168.1.200:9100", "type": "lan", "detail": "Jaringan · TCP 9100", "default": false }
   ]
 }
 ```
 
----
+`type`: `virtual` | `bluetooth` | `serial` | `usb` | `lan`. Field `type` dan `detail` baru di versi 2.
 
-### 3. Cetak Struk (Print ESC/POS)
-Mengirimkan perintah cetak struk ke printer thermal terpilih atau ke Default Printer PrintBridge.
+## `POST /print`
 
-* **URL**: `/print` | `/print/raw` | `/printer/raw`
-* **Method**: `POST`
-* **Headers**: `Content-Type: application/json`
+Alias: `/print/raw`, `/printer/raw`.
 
-#### Request Payload Model 1 (Plain Text Struk):
+### A. JSON
+
 ```json
 {
   "printer": "COM9",
-  "text": "        KOPERASI SIKOMO        \n     Toko Sembako Koperasi     \n--------------------------------\nJeruk Medan Manis x 5  Rp 140.000\n--------------------------------\nTOTAL                 Rp 140.000\n\n\n"
+  "text": "Halo dari web!",
+  "paper": "80",
+  "copies": 1
 }
 ```
 
-#### Request Payload Model 2 (Base64 Byte ESC/POS):
-```json
-{
-  "printer": "",
-  "data": "G0BHAQAqKiomVUVTVCBQUklOVCoqKg0K"
-}
-```
-*Catatan: Jika field `"printer"` dikosongkan (`""`), PrintBridge akan otomatis menggunakan **Default Printer** yang dikonfigurasikan pada aplikasi desktop.*
+| Field | Wajib | Keterangan |
+|---|---|---|
+| `text` | salah satu | Teks biasa. Otomatis diawali `ESC @` dan diakhiri 2 baris kosong. |
+| `data` | salah satu | Byte ESC/POS dalam **Base64** (untuk struk yang dirakit sendiri). Kalau bukan Base64 valid, dicetak sebagai teks. |
+| `printer` | tidak | Lihat [Memilih printer](#memilih-printer). |
+| `paper` | tidak | `"58"` / `"80"` (string atau angka). Menentukan lebar logo. Bawaan: pengaturan aplikasi. |
+| `copies` | tidak | 1–10, bawaan 1. |
 
-#### Response Sukses (`200 OK`):
-```json
-{
-  "success": true,
-  "message": "Print success",
-  "data": null
-}
+Respons: `200 { "success": true, "message": "Print success" }`.
+JSON tanpa `text`/`data` dibalas `400`.
+
+### B. Byte mentah
+
+Kirim byte ESC/POS apa adanya sebagai body, printer lewat query:
+
+```js
+await fetch("http://127.0.0.1:8080/print/raw?printer=COM9", { method: "POST", body: escposBytes });
 ```
 
-#### Response Error (`500 Internal Server Error`):
-```json
-{
-  "success": false,
-  "message": "Data cetak (data / text) tidak boleh kosong.",
-  "data": null
-}
+Respons: `200 { "success": true, "message": "Direct raw print success" }`.
+
+## `POST /test`
+
+Cetak struk uji. Printer dari body `{ "printer": "..." }` atau `?printer=`; boleh kosong.
+
 ```
+************************************************
+                   PRINT TEST
+                  PrintBridge
+                 Version: 2.0.0
+               Paper Size: 80 mm
+                   Status: OK
+************************************************
+```
+
+Respons: `200 { "success": true, "message": "Test print success" }`.
+
+## `POST /openDrawer`
+
+Buka laci kasir (`ESC p 0 25 250`) tanpa mencetak apa pun. Printer dari body atau query, sama seperti `/test`.
+
+Respons: `200 { "success": true, "message": "Drawer opened" }`.
 
 ---
 
-### 4. Trigger Test Print
-Memicu pencetakan struk pengujian (Test Print) ke printer terpilih.
+## Contoh lengkap
 
-* **URL**: `/test`
-* **Method**: `POST`
-* **Headers**: `Content-Type: application/json`
+```js
+const BRIDGE = "http://127.0.0.1:8080";
 
-#### Request Payload:
-```json
-{
-  "printer": "COM9"
+async function cetakStruk(teks) {
+  const res = await fetch(`${BRIDGE}/print`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: teks }),
+  });
+  const json = await res.json();
+  if (!json.success) throw new Error(json.message);
 }
-```
-*Atau kirim `{}` untuk menggunakan Default Printer.*
 
-#### Response Sukses (`200 OK`):
-```json
-{
-  "success": true,
-  "message": "Test print success",
-  "data": null
-}
+// Cek dulu apakah PrintBridge berjalan
+const ok = await fetch(`${BRIDGE}/status`).then((r) => r.ok).catch(() => false);
+if (!ok) alert("PrintBridge belum berjalan di komputer ini.");
 ```
 
----
+## Perbedaan dengan versi 1
 
-## 💻 Contoh Integrasi Client (Javascript `fetch`)
-
-```javascript
-async function cetakStrukPOS(teksStruk) {
-    try {
-        const response = await fetch("http://127.0.0.1:8080/print", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                printer: "", // Menggunakan default printer
-                text: teksStruk
-            })
-        });
-
-        const result = await response.json();
-        if (result.success) {
-            console.log("Struk berhasil terkirim ke PrintBridge!");
-        } else {
-            alert("Gagal cetak: " + result.message);
-        }
-    } catch (err) {
-        alert("Gagal terhubung ke PrintBridge Desktop service!");
-    }
-}
-```
+| | Versi 1 (Java) | Versi 2 |
+|---|---|---|
+| Akses jaringan | Terbuka ke LAN | Hanya 127.0.0.1 (bisa dibuka) |
+| `/openDrawer` | Belum ada | Ada |
+| `copies`, `paper` | Diabaikan | Dipakai |
+| JSON tanpa `text`/`data` | Tercetak sebagai teks JSON | Ditolak `400` |
+| `/printers` | `name`, `default` | Ditambah `type`, `detail` |
+| Printer bernama "Com…" (mis. "Company PC") | Salah dianggap port COM | Diperbaiki |
