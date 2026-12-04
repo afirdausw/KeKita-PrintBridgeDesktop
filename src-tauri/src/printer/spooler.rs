@@ -1,7 +1,7 @@
 //! Printer USB lewat Windows Print Spooler.
 //! Data dikirim dengan datatype RAW supaya byte ESC/POS tidak diubah driver.
 
-use super::{Printer, PrinterKind};
+use super::{PrintError, Printer, PrinterKind};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Graphics::Printing::{
     ClosePrinter, DOC_INFO_1W, EndDocPrinter, EndPagePrinter, EnumPrintersW, GetDefaultPrinterW, OpenPrinterW,
@@ -35,9 +35,9 @@ unsafe fn from_wide(ptr: *const u16) -> String {
 }
 
 impl Printer for SpoolerPrinter {
-    fn print(&self, data: &[u8]) -> Result<(), String> {
+    fn print(&self, data: &[u8]) -> Result<(), PrintError> {
         if !list().iter().any(|p| p.eq_ignore_ascii_case(&self.name)) {
-            return Err(format!("Printer Windows tidak ditemukan: {}", self.name));
+            return Err(PrintError::Connect(format!("Printer Windows tidak ditemukan: {}", self.name)));
         }
 
         let name = wide(&self.name);
@@ -47,7 +47,7 @@ impl Printer for SpoolerPrinter {
         unsafe {
             let mut handle = PRINTER_HANDLE::default();
             if OpenPrinterW(name.as_ptr(), &mut handle, null()) == 0 {
-                return Err(format!("Printer [{}] tidak bisa dibuka", self.name));
+                return Err(PrintError::Connect(format!("Printer [{}] tidak bisa dibuka", self.name)));
             }
 
             let doc = DOC_INFO_1W {
@@ -58,7 +58,7 @@ impl Printer for SpoolerPrinter {
 
             let result = (|| {
                 if StartDocPrinterW(handle, 1, &doc) == 0 {
-                    return Err(format!("Printer [{}] menolak tugas cetak RAW", self.name));
+                    return Err(PrintError::Connect(format!("Printer [{}] menolak tugas cetak RAW", self.name)));
                 }
                 StartPagePrinter(handle);
                 let mut written = 0u32;
@@ -66,7 +66,7 @@ impl Printer for SpoolerPrinter {
                 EndPagePrinter(handle);
                 EndDocPrinter(handle);
                 if ok == 0 || written as usize != data.len() {
-                    return Err(format!("Gagal mengirim data ke printer [{}]", self.name));
+                    return Err(PrintError::Send(format!("Gagal mengirim data ke printer [{}]", self.name)));
                 }
                 Ok(())
             })();

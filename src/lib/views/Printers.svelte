@@ -8,6 +8,7 @@
   import Switch from "$lib/components/Switch.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
   import LogoCard from "$lib/components/LogoCard.svelte";
+  import RolesCard from "$lib/components/RolesCard.svelte";
 
   const TYPE_LABEL: Record<PrinterType, string> = { virtual: "Virtual", bluetooth: "Bluetooth", serial: "Serial", usb: "USB", lan: "LAN" };
   const PAPER: { value: PaperSize; label: string }[] = [
@@ -30,29 +31,40 @@
 </div>
 
 <div class="layout">
+  <div class="main-col">
   <div class="card rise" style="--i:1">
     <h3>Printer terdeteksi</h3>
     <div class="plist" class:scanning={app.scanning}>
       {#each app.printers as p, i (p.name)}
-        <button
-          class="printer"
-          class:sel={p.name === app.activePrinter}
+        {@const manual = app.isManualLan(p.name)}
+        <div
+          class="prow"
           style="--i:{i}"
           animate:flip={{ duration: 320, easing: cubicOut }}
           in:fly={{ y: 14, duration: 360, easing: cubicOut }}
-          onclick={() => app.selectPrinter(p.name)}
+          out:fly={{ x: -24, duration: 220, easing: cubicOut }}
         >
-          <span class="ic"><Icon name={p.type} /></span>
-          <span class="info"><span class="nm">{p.name}</span><span class="ds">{p.detail}</span></span>
-          <span class="badge b-{p.type}">{TYPE_LABEL[p.type]}</span>
-          <span class="radio"></span>
-        </button>
+          <button class="printer" class:sel={p.name === app.activePrinter} onclick={() => app.selectPrinter(p.name)}>
+            <span class="ic"><Icon name={p.type} /></span>
+            <span class="info"><span class="nm">{p.name}</span><span class="ds">{p.detail}</span></span>
+            <span class="badge b-{p.type}">{TYPE_LABEL[p.type]}</span>
+            {#if manual}<span class="rm-slot"></span>{/if}
+            <span class="radio"></span>
+          </button>
+          {#if manual}
+            <button class="rm" title="Hapus printer LAN" aria-label="Hapus {p.name}" onclick={() => app.removeLanPrinter(p.name)}>
+              <Icon name="trash" size={15} />
+            </button>
+          {/if}
+        </div>
       {/each}
     </div>
     <form class="row mt" onsubmit={addLan}>
       <input class="inp" bind:value={lan} placeholder="Tambah printer LAN, mis. 192.168.1.200:9100" />
       <button class="btn" type="submit"><Icon name="plus" />Tambah</button>
     </form>
+  </div>
+  <RolesCard index={2} />
   </div>
 
   <div class="aside">
@@ -75,6 +87,11 @@
   .layout { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.2fr) minmax(290px, 1fr); }
   /* Panel pengaturan tetap terlihat saat daftar printer di-scroll. */
   .aside { position: sticky; top: 0; align-self: start; }
+  /* Jendela sempit: satu kolom, supaya nama printer tidak terjepit jadi satu huruf per baris. */
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .aside { position: static; }
+  }
   .plist { display: flex; flex-direction: column; gap: 8px; }
 
   .printer {
@@ -105,6 +122,19 @@
   }
   .sel .radio { border-color: var(--accent); }
   .sel .radio::after { transform: scale(1); }
+
+  /* Tombol hapus printer LAN: muncul saat baris disorot, duduk di antara badge dan radio. */
+  .prow { position: relative; }
+  .rm-slot { width: 30px; flex: none; }
+  .rm {
+    position: absolute; top: 50%; right: 44px; width: 30px; height: 30px; margin-top: -15px;
+    display: grid; place-items: center; border: 0; border-radius: 8px;
+    background: none; color: var(--muted); opacity: 0;
+    transition: opacity var(--dur-fast), color var(--dur-fast), background-color var(--dur-fast),
+      transform var(--dur) var(--ease-spring);
+  }
+  .prow:hover .rm, .rm:focus-visible { opacity: 1; }
+  .rm:hover { color: var(--err); background: var(--err-soft); transform: scale(1.08); }
 
   /* Saat mencari ulang: kilau berjalan di atas daftar */
   .scanning .printer { position: relative; overflow: hidden; }

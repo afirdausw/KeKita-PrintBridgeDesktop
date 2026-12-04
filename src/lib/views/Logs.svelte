@@ -25,6 +25,7 @@
 <div class="toolbar rise">
   <div><h1>Log</h1><p class="sub">Riwayat aktivitas aplikasi.</p></div>
   <div class="row">
+    <button class="btn sm" title="Log harian tersimpan otomatis di folder logs" onclick={() => app.openLogsFolder()}><Icon name="folder" size={14} />Buka folder</button>
     <button class="btn sm" onclick={() => app.exportLogs()}><Icon name="download" size={14} />Ekspor</button>
     <button class="btn sm danger" disabled={!app.logs.length} onclick={() => app.clearLogs()}><Icon name="trash" size={14} />Bersihkan</button>
   </div>

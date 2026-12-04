@@ -21,22 +21,24 @@ UI hanyalah antarmuka: semua fitur juga bisa dipakai lewat REST API.
 │     ├─ types.ts              Tipe data bersama
 │     ├─ motion.ts             Transisi halaman & dialog
 │     ├─ styles/app.css        Token warna, kurva gerak, gaya dasar
-│     ├─ components/           TitleBar, Sidebar, Switch, Segmented, LogoCard, Receipt, Toasts, ...
+│     ├─ components/           TitleBar, Sidebar, Switch, Segmented, Receipt, Toasts,
+│     │                        LogoCard, RolesCard, TokenCard, ServiceAlert, ...
 │     └─ views/                Dashboard, Printers, PrintText, Server, Logs, Help
 ├─ static/                     Font Reddit Sans, favicon
 ├─ src-tauri/                  Backend Rust
 │  ├─ tauri.conf.json          Jendela (tanpa bingkai Windows), ikon, bundle
 │  ├─ capabilities/            Izin API jendela untuk UI
 │  └─ src/
-│     ├─ lib.rs                Bootstrap: plugin, tray, tutup-ke-tray, daftar command
+│     ├─ lib.rs                Bootstrap: plugin, tutup-ke-tray, daftar command
+│     ├─ tray.rs               Ikon & menu tray (Buka, Jalankan/Hentikan layanan, Keluar)
 │     ├─ config.rs             application.json (format sama dengan v1)
 │     ├─ state.rs              State bersama: config, log, statistik, kunci antrean per printer
-│     ├─ server.rs             REST API + CORS
-│     ├─ service.rs            Logika cetak: pilih printer, rakit byte, antre, kirim, catat
+│     ├─ server.rs             REST API + CORS + token API
+│     ├─ service.rs            Logika cetak: peran → printer, rakit byte, antre, kirim, cadangan, catat
 │     ├─ commands.rs           Command untuk UI
 │     ├─ escpos.rs             Byte ESC/POS: test print, teks, logo raster, laci, potong
 │     ├─ logo.rs               Unggah logo → hitam-putih → simpan
-│     ├─ logger.rs             Log di memori + ekspor ke file
+│     ├─ logger.rs             Log di memori + file harian logs/ + ekspor
 │     └─ printer/
 │        ├─ mod.rs             Trait Printer + aturan memilih printer dari nama
 │        ├─ serial.rs          COM / Bluetooth SPP (crate serialport)
@@ -51,13 +53,22 @@ UI hanyalah antarmuka: semua fitur juga bisa dipakai lewat REST API.
 ## Alur satu cetakan
 
 1. Request masuk dari web (`server.rs`) atau UI (`commands.rs`).
-2. `service.rs` menentukan nama printer: dari request → printer aktif di config → Virtual Printer.
+   - Dari web, middleware `cors` lalu `auth` (token, kalau diaktifkan) berjalan lebih dulu.
+   - Isi QR/barcode divalidasi di sini, supaya input salah dibalas `400` sebelum masuk antrean.
+2. `service::route()` menentukan tujuan: nama dari request → printer aktif → Virtual Printer.
+   Kalau nama itu cocok dengan **peran** (`printer.roles`), diganti dengan printer utama peran itu,
+   dan printer cadangannya diingat.
 3. `printer::resolve()` memilih jenis printer dari nama:
    Virtual → `COM<angka>` (serial/Bluetooth) → `ip[:port]` (LAN) → selain itu Windows Spooler.
-4. Byte ditambah logo / laci / potong kertas (`escpos::decorate`) sesuai pengaturan.
+4. Byte dirakit: `data`/`text` → QR (`escpos::qr_code`) → barcode (`escpos::barcode128`), lalu ditambah
+   logo / laci / potong kertas (`escpos::decorate`) sesuai pengaturan.
 5. Kunci per printer diambil (antrean), lalu data dikirim di thread terpisah (`spawn_blocking`)
-   supaya server tetap responsif.
-6. Hasil dicatat ke log dan statistik, lalu dikirim ke UI sebagai event. Untuk Virtual Printer, teks struk
+   supaya server tetap responsif. Kalau **Sambung ulang otomatis** aktif dan printer gagal tersambung
+   (`PrintError::Connect`), dicoba ulang 2× dengan jeda 1,5 detik. Kegagalan di tengah kiriman
+   (`PrintError::Send`) tidak diulang supaya struk tidak dobel.
+6. Kalau printer utama sebuah peran tetap gagal tersambung dan belum ada salinan yang tercetak, langkah 5
+   diulang ke **printer cadangan**.
+7. Hasil dicatat ke log dan statistik, lalu dikirim ke UI sebagai event. Untuk Virtual Printer, teks struk
    dikirim lewat event `virtual-print` dan ditampilkan sebagai pratinjau.
 
 ## Event backend → UI
@@ -66,13 +77,13 @@ UI hanyalah antarmuka: semua fitur juga bisa dipakai lewat REST API.
 |---|---|---|
 | `log` | `{ id, time, printer, status, message }` | Halaman Log, aktivitas terbaru |
 | `stats` | `{ jobs, queue, successRate }` | Angka di Dashboard |
-| `service` | `{ running, apiUrl }` | Status Berjalan/Berhenti |
+| `service` | `{ running, apiUrl, error }` | Status Berjalan/Berhenti, peringatan port dipakai |
 | `virtual-print` | teks struk | Dialog pratinjau Virtual Printer |
 
 ## Command UI → backend
 
 `get_snapshot`, `list_printers`, `update_settings`, `set_autostart`, `start_service`, `stop_service`,
-`test_print`, `print_text`, `clear_logs`, `export_logs`, `get_logo`, `upload_logo`, `delete_logo`.
+`test_print`, `print_text`, `clear_logs`, `export_logs`, `open_logs_folder`, `get_logo`, `upload_logo`, `delete_logo`.
 
 Pengaturan disimpan otomatis: UI memanggil `update_settings` sekitar 0,45 detik setelah ada perubahan.
 Kalau port atau opsi "Hanya localhost" berubah saat server berjalan, server dijalankan ulang.
@@ -83,6 +94,7 @@ Kalau port atau opsi "Hanya localhost" berubah saat server berjalan, server dija
 |---|---|
 | `application.json` | Semua pengaturan (dibuat otomatis kalau belum ada; file rusak tidak ditimpa) |
 | `config/logo.png` | Logo hitam-putih hasil unggah |
+| `logs/printbridge-YYYY-MM-DD.log` | Log harian otomatis (dihapus setelah 30 hari) |
 | `logs/printbridge-*.txt` | Hasil ekspor log |
 
 Contoh `application.json`:
@@ -90,7 +102,7 @@ Contoh `application.json`:
 ```json
 {
   "application": { "name": "PrintBridge", "version": "2.0.0" },
-  "api": { "port": 8080, "localhostOnly": true },
+  "api": { "port": 8080, "localhostOnly": true, "token": "" },
   "printer": {
     "paperSize": 80,
     "autoReconnect": false,
@@ -99,13 +111,16 @@ Contoh `application.json`:
     "logoPath": "config/logo.png",
     "enableCashDrawer": false,
     "autoCut": true,
-    "networkPrinters": ["192.168.1.200:9100"]
+    "networkPrinters": ["192.168.1.200:9100"],
+    "roles": [
+      { "name": "dapur", "printer": "192.168.1.200:9100", "backup": "COM5" }
+    ]
   },
   "ui": { "closeToTray": true }
 }
 ```
 
-`localhostOnly`, `networkPrinters`, dan `ui` baru di versi 2; file `application.json` dari versi 1 tetap terbaca.
+`localhostOnly`, `token`, `networkPrinters`, `roles`, dan `ui` baru di versi 2; file `application.json` dari versi 1 tetap terbaca.
 
 ## Siklus hidup aplikasi
 

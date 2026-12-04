@@ -62,8 +62,13 @@ pub async fn start(state: AppStateArc) -> Result<(), String> {
     let listener = match tokio::net::TcpListener::bind((host, port)).await {
         Ok(l) => l,
         Err(e) => {
-            let msg = format!("Gagal menjalankan HTTP Server pada port {port}: {e}");
+            let msg = if e.kind() == std::io::ErrorKind::AddrInUse {
+                format!("Port {port} sedang dipakai aplikasi lain (mungkin PrintBridge versi lama masih berjalan). Tutup aplikasi itu, atau ganti port di halaman Server.")
+            } else {
+                format!("Gagal menjalankan HTTP Server pada port {port}: {e}")
+            };
             state.log("—", LogStatus::Err, msg.clone());
+            state.set_service_error(Some(msg.clone()));
             state.emit_service();
             return Err(msg);
         }
@@ -76,6 +81,7 @@ pub async fn start(state: AppStateArc) -> Result<(), String> {
     });
 
     *state.server.lock().unwrap_or_else(|e| e.into_inner()) = Some(ServerHandle { shutdown: tx });
+    state.set_service_error(None);
     let scope = if cfg.api.localhost_only { "" } else { " (terbuka ke jaringan)" };
     state.log("—", LogStatus::Info, format!("HTTP Server berjalan di port {port}{scope}"));
     state.emit_service();
@@ -86,6 +92,7 @@ pub fn stop(state: &AppState) {
     let handle = state.server.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(h) = handle {
         let _ = h.shutdown.send(());
+        state.set_service_error(None);
         state.log("—", LogStatus::Info, "HTTP Server dihentikan");
         state.emit_service();
     }
@@ -102,6 +109,8 @@ fn routes(state: AppStateArc) -> Router {
         .route("/openDrawer", post(open_drawer))
         .fallback(|| async { fail(StatusCode::NOT_FOUND, "Endpoint tidak ditemukan") })
         .layer(DefaultBodyLimit::max(MAX_BODY))
+        .layer(middleware::from_fn_with_state(state.clone(), auth))
+        // CORS paling luar: preflight dijawab tanpa token, dan respons 401 tetap membawa header CORS.
         .layer(middleware::from_fn(cors))
         .with_state(state)
 }
@@ -126,6 +135,39 @@ async fn cors(req: Request, next: Next) -> Response {
     res
 }
 
+/// Token API (opsional). Kalau `api.token` diisi, semua endpoint kecuali `/status` wajib membawa token.
+async fn auth(State(state): State<AppStateArc>, req: Request, next: Next) -> Response {
+    let expected = state.config().api.token.trim().to_string();
+    if expected.is_empty() || req.uri().path() == "/status" {
+        return next.run(req).await;
+    }
+    match provided_token(req.headers(), req.uri().query()) {
+        Some(token) if same_token(&token, &expected) => next.run(req).await,
+        provided => {
+            let why = if provided.is_some() { "salah" } else { "tidak dikirim" };
+            state.log("—", LogStatus::Err, format!("Request {} ditolak: token API {why}", req.uri().path()));
+            fail(StatusCode::UNAUTHORIZED, "Token API tidak valid. Kirim header Authorization: Bearer <token>.")
+        }
+    }
+}
+
+/// Token dari header `Authorization: Bearer …`, header `X-PrintBridge-Token`, atau query `?token=`.
+fn provided_token(headers: &axum::http::HeaderMap, query: Option<&str>) -> Option<String> {
+    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).map(str::trim);
+    if let Some(bearer) = header("authorization").and_then(|v| v.strip_prefix("Bearer ").or(v.strip_prefix("bearer "))) {
+        return Some(bearer.trim().to_string());
+    }
+    if let Some(token) = header("x-printbridge-token").filter(|t| !t.is_empty()) {
+        return Some(token.to_string());
+    }
+    query?.split('&').find_map(|pair| pair.strip_prefix("token=")).map(str::to_string)
+}
+
+/// Bandingkan token dalam waktu yang sama panjang (tidak bocor lewat lama respons).
+fn same_token(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
 async fn status(State(state): State<AppStateArc>) -> Response {
     let cfg = state.config();
     ok("PrintBridge is running", json!({ "application": cfg.application.name, "version": cfg.application.version }))
@@ -146,13 +188,20 @@ async fn print(State(state): State<AppStateArc>, Query(q): Query<PrinterQuery>, 
     }
     let result = match serde_json::from_slice::<PrintRequest>(&body) {
         Ok(mut req) if req.has_content() => {
+            if let Err(e) = req.validate() {
+                return fail(StatusCode::BAD_REQUEST, e);
+            }
             if req.printer.as_deref().is_none_or(|p| p.trim().is_empty()) {
                 req.printer = q.printer;
             }
             service::print_request(state, req).await.map(|_| "Print success")
         }
-        Ok(_) if body.first() == Some(&b'{') => {
-            return fail(StatusCode::BAD_REQUEST, "Data cetak (data / text) tidak boleh kosong.");
+        Ok(_) if looks_like_json(&body) => {
+            return fail(StatusCode::BAD_REQUEST, "Data cetak (data / text / qr / barcode) tidak boleh kosong.");
+        }
+        // Body diawali "{" tapi rusak (mis. bukan UTF-8): tolak, jangan sampai teks JSON tercetak di kertas.
+        Err(e) if looks_like_json(&body) => {
+            return fail(StatusCode::BAD_REQUEST, format!("JSON tidak valid (pastikan dikirim sebagai UTF-8): {e}"));
         }
         _ => service::print_raw(state, q.printer, body.to_vec()).await.map(|_| "Direct raw print success"),
     };
@@ -160,6 +209,11 @@ async fn print(State(state): State<AppStateArc>, Query(q): Query<PrinterQuery>, 
         Ok(msg) => ok(msg, Value::Null),
         Err(e) => fail(StatusCode::INTERNAL_SERVER_ERROR, e),
     }
+}
+
+/// Byte ESC/POS mentah diawali perintah (mis. ESC @), bukan "{". Jadi body yang diawali "{" pasti maksudnya JSON.
+fn looks_like_json(body: &[u8]) -> bool {
+    body.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{')
 }
 
 fn parse_body(body: &Bytes) -> PrintRequest {
@@ -181,5 +235,42 @@ async fn open_drawer(State(state): State<AppStateArc>, Query(q): Query<PrinterQu
     match service::open_drawer(state, printer).await {
         Ok(_) => ok("Drawer opened", Value::Null),
         Err(e) => fail(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderMap;
+
+    fn headers(pairs: &[(&'static str, &str)]) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        for (k, v) in pairs {
+            h.insert(*k, v.parse().unwrap());
+        }
+        h
+    }
+
+    #[test]
+    fn reads_token_from_bearer_header_or_query() {
+        assert_eq!(provided_token(&headers(&[("authorization", "Bearer abc123")]), None).as_deref(), Some("abc123"));
+        assert_eq!(provided_token(&headers(&[("x-printbridge-token", "abc123")]), None).as_deref(), Some("abc123"));
+        assert_eq!(provided_token(&HeaderMap::new(), Some("printer=COM9&token=abc123")).as_deref(), Some("abc123"));
+        assert_eq!(provided_token(&HeaderMap::new(), Some("printer=COM9")), None);
+        assert_eq!(provided_token(&headers(&[("authorization", "Basic xyz")]), None), None);
+    }
+
+    #[test]
+    fn detects_json_body() {
+        assert!(looks_like_json(b"  \n{\"text\":\"x\"}"));
+        assert!(!looks_like_json(&[0x1B, 0x40, b'H', b'i']));
+        assert!(!looks_like_json(b""));
+    }
+
+    #[test]
+    fn compares_tokens_exactly() {
+        assert!(same_token("abc123", "abc123"));
+        assert!(!same_token("abc124", "abc123"));
+        assert!(!same_token("abc", "abc123"));
     }
 }

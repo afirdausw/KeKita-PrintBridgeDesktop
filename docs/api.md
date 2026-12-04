@@ -9,6 +9,7 @@ jadi aplikasi web yang sudah terhubung tidak perlu diubah.
 - **CORS:** semua origin diizinkan, termasuk header Private Network Access, jadi halaman **HTTPS** bisa memanggil
   `http://127.0.0.1` dari Chrome/Edge versi baru.
 - **Batas body:** 10 MB.
+- **Token (opsional):** lihat [Token API](#token-api).
 
 ## Format respons
 
@@ -23,9 +24,24 @@ Saat gagal, `success` bernilai `false` dan `message` berisi alasan yang bisa dib
 | Kode HTTP | Arti |
 |---|---|
 | 200 | Berhasil |
-| 400 | Request tidak valid (mis. body kosong, tidak ada `data`/`text`) |
+| 400 | Request tidak valid: body kosong, JSON rusak/bukan UTF-8, tidak ada isi cetak, isi QR/barcode tidak valid |
+| 401 | Token API wajib tapi tidak dikirim atau salah |
 | 404 | Endpoint tidak ada |
-| 500 | Gagal mencetak (printer tidak ditemukan, mati, timeout, dan sebagainya) |
+| 500 | Gagal mencetak: printer tidak ditemukan, mati, timeout, atau peran belum diberi printer |
+
+## Token API
+
+Bawaan **tanpa token**, sama seperti versi 1. Kalau token diisi di halaman **Server**, setiap request
+(kecuali `/status` dan preflight CORS) wajib membawanya lewat salah satu cara ini:
+
+| Cara | Contoh |
+|---|---|
+| Header `Authorization` (disarankan) | `Authorization: Bearer 8kQ2...` |
+| Header `X-PrintBridge-Token` | `X-PrintBridge-Token: 8kQ2...` |
+| Query | `/print/raw?token=8kQ2...` (untuk klien yang tidak bisa mengatur header) |
+
+Tanpa token yang benar, request dibalas `401` dan tercatat di Log. Token sangat disarankan kalau opsi
+**Hanya localhost** dimatikan.
 
 ## Memilih printer
 
@@ -37,8 +53,25 @@ Field `printer` (atau query `?printer=`) menerima:
 | `COM9` atau `COM9 (Standard Serial over Bluetooth link)` | Serial / Bluetooth SPP, 9600 baud |
 | `192.168.1.200` atau `192.168.1.200:9100` | Printer LAN (raw TCP, port bawaan 9100) |
 | Nama printer Windows, mis. `POS-80C` | USB lewat Windows Spooler (mode RAW) |
+| Nama **peran**, mis. `dapur` | Printer yang diatur untuk peran itu (lihat di bawah) |
 
 Kalau `printer` kosong, dipakai **printer aktif** dari halaman Printer. Kalau itu juga kosong, dipakai Virtual Printer.
+
+### Peran printer (multi printer)
+
+Di halaman Printer, kartu **Peran printer** memetakan nama peran ke printer, mis.:
+
+| Peran | Printer utama | Cadangan |
+|---|---|---|
+| `kasir` | `COM9` | — |
+| `dapur` | `192.168.1.50:9100` | `COM5` |
+
+Aplikasi web cukup mengirim `"printer": "dapur"`, tanpa perlu tahu printer fisiknya. Nama peran tidak membedakan
+huruf besar/kecil.
+
+Kalau printer utama **gagal tersambung** (mati, kabel/Bluetooth putus) dan belum ada yang tercetak, struk otomatis
+dialihkan ke **printer cadangan**. Kalau kiriman putus di tengah jalan, struk **tidak** dialihkan supaya tidak
+tercetak dua kali. Peran tanpa printer utama dibalas `500`.
 
 Setiap cetakan otomatis ditambah **logo** (di awal), **pulsa laci kasir**, dan **potong kertas** (di akhir)
 sesuai pengaturan di halaman Printer, kecuali `/openDrawer`.
@@ -86,8 +119,10 @@ Alias: `/print/raw`, `/printer/raw`.
 
 ```json
 {
-  "printer": "COM9",
+  "printer": "kasir",
   "text": "Halo dari web!",
+  "qr": "https://toko.id/struk/INV-001",
+  "barcode": "INV-001",
   "paper": "80",
   "copies": 1
 }
@@ -97,12 +132,21 @@ Alias: `/print/raw`, `/printer/raw`.
 |---|---|---|
 | `text` | salah satu | Teks biasa. Otomatis diawali `ESC @` dan diakhiri 2 baris kosong. |
 | `data` | salah satu | Byte ESC/POS dalam **Base64** (untuk struk yang dirakit sendiri). Kalau bukan Base64 valid, dicetak sebagai teks. |
-| `printer` | tidak | Lihat [Memilih printer](#memilih-printer). |
-| `paper` | tidak | `"58"` / `"80"` (string atau angka). Menentukan lebar logo. Bawaan: pengaturan aplikasi. |
+| `qr` | salah satu | Isi **QR code** (link struk digital, QRIS, dan sebagainya), maks. 1000 karakter. Dicetak di bawah teks, rata tengah. |
+| `barcode` | salah satu | Isi **barcode CODE128**, maks. 40 karakter ASCII (huruf, angka, simbol). Dicetak di bawah QR, dengan teksnya. |
+| `printer` | tidak | Nama printer atau nama peran. Lihat [Memilih printer](#memilih-printer). |
+| `paper` | tidak | `"58"` / `"80"` (string atau angka). Menentukan lebar logo dan ukuran QR. Bawaan: pengaturan aplikasi. |
 | `copies` | tidak | 1–10, bawaan 1. |
 
+Minimal salah satu dari `text`, `data`, `qr`, atau `barcode` harus diisi; boleh dikombinasikan.
+Urutan cetak: logo → `data`/`text` → QR → barcode → laci kasir → potong kertas.
+
+QR memakai perintah `GS ( k` (model 2). Hampir semua printer thermal modern mendukungnya; printer yang sangat lama
+mungkin mencetak karakter acak. Cek dulu dengan Virtual Printer, lalu printer sungguhan.
+
 Respons: `200 { "success": true, "message": "Print success" }`.
-JSON tanpa `text`/`data` dibalas `400`.
+JSON tanpa isi cetak, JSON rusak (termasuk yang tidak dikirim sebagai UTF-8), atau QR/barcode yang tidak valid
+dibalas `400` dan **tidak** dicetak.
 
 ### B. Byte mentah
 
@@ -142,16 +186,24 @@ Respons: `200 { "success": true, "message": "Drawer opened" }`.
 
 ```js
 const BRIDGE = "http://127.0.0.1:8080";
+const TOKEN = ""; // isi kalau token API diaktifkan di halaman Server
 
-async function cetakStruk(teks) {
+async function cetakStruk(teks, { printer = "kasir", qr, barcode } = {}) {
   const res = await fetch(`${BRIDGE}/print`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: teks }),
+    headers: {
+      "Content-Type": "application/json",
+      ...(TOKEN && { Authorization: `Bearer ${TOKEN}` }),
+    },
+    body: JSON.stringify({ printer, text: teks, qr, barcode }),
   });
   const json = await res.json();
   if (!json.success) throw new Error(json.message);
 }
+
+// Struk kasir dengan QR link struk digital, dan pesanan ke dapur
+await cetakStruk("TOTAL 48.000", { qr: "https://toko.id/s/INV-001", barcode: "INV-001" });
+await cetakStruk("Meja 5: 2x Kopi Susu", { printer: "dapur" });
 
 // Cek dulu apakah PrintBridge berjalan
 const ok = await fetch(`${BRIDGE}/status`).then((r) => r.ok).catch(() => false);
@@ -165,6 +217,9 @@ if (!ok) alert("PrintBridge belum berjalan di komputer ini.");
 | Akses jaringan | Terbuka ke LAN | Hanya 127.0.0.1 (bisa dibuka) |
 | `/openDrawer` | Belum ada | Ada |
 | `copies`, `paper` | Diabaikan | Dipakai |
-| JSON tanpa `text`/`data` | Tercetak sebagai teks JSON | Ditolak `400` |
+| JSON tanpa `text`/`data`, atau JSON rusak | Tercetak sebagai teks JSON | Ditolak `400` |
 | `/printers` | `name`, `default` | Ditambah `type`, `detail` |
 | Printer bernama "Com…" (mis. "Company PC") | Salah dianggap port COM | Diperbaiki |
+| QR code & barcode | Belum ada | Field `qr`, `barcode` |
+| Multi printer | Satu printer aktif | Peran printer + cadangan |
+| Token API | Belum ada | Opsional (`401` kalau salah) |

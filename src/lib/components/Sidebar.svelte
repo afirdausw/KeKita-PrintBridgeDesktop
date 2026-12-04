@@ -68,8 +68,13 @@
   </nav>
 
   <div class="status" class:off={!app.running}>
-    <div class="row"><StatusDot on={app.running} />{app.running ? "Berjalan" : "Berhenti"}</div>
-    <span>{app.apiUrl.replace("http://", "")}</span>
+    <div class="info">
+      <div class="row"><StatusDot on={app.running} />{app.running ? "Berjalan" : "Berhenti"}</div>
+      <span>{app.apiUrl.replace("http://", "")}</span>
+    </div>
+    <button class="power" title="Matikan layanan & tutup aplikasi" aria-label="Matikan layanan dan tutup aplikasi" onclick={() => app.quitApp()}>
+      <Icon name="power" size={17} />
+    </button>
   </div>
 </aside>
 
@@ -114,5 +119,16 @@
     transition: border-color var(--dur) var(--ease-out);
   }
   .status.off { border-color: rgba(248, 113, 113, 0.3); }
+  .status { display: flex; align-items: center; gap: 8px; }
+  .status .info { flex: 1; min-width: 0; }
   .status .row { color: var(--text); font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+
+  .power {
+    width: 34px; height: 34px; flex: none; display: grid; place-items: center;
+    border: 1px solid var(--line); border-radius: 9px; background: var(--card2); color: var(--muted);
+    transition: color var(--dur-fast), background-color var(--dur-fast), border-color var(--dur-fast),
+      transform var(--dur) var(--ease-spring);
+  }
+  .power:hover { color: var(--err); background: var(--err-soft); border-color: rgba(248, 113, 113, 0.35); }
+  .power:active { transform: scale(0.92); }
 </style>

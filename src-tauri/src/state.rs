@@ -30,6 +30,8 @@ pub struct StatsSnapshot {
 pub struct ServiceStatus {
     pub running: bool,
     pub api_url: String,
+    /// Alasan server gagal berjalan (mis. port dipakai aplikasi lain). None kalau tidak ada masalah.
+    pub error: Option<String>,
 }
 
 pub struct AppState {
@@ -38,6 +40,7 @@ pub struct AppState {
     pub logger: Logger,
     pub server: Mutex<Option<ServerHandle>>,
     pub stats: Stats,
+    service_error: Mutex<Option<String>>,
     /// Satu kunci per printer: tugas ke printer yang sama dijalankan bergantian (antrean).
     printer_locks: Mutex<HashMap<String, Arc<Mutex<()>>>>,
 }
@@ -50,6 +53,7 @@ impl AppState {
             logger: Logger::default(),
             server: Mutex::new(None),
             stats: Stats::default(),
+            service_error: Mutex::new(None),
             printer_locks: Mutex::new(HashMap::new()),
         }
     }
@@ -98,10 +102,18 @@ impl AppState {
     }
 
     pub fn service_status(&self) -> ServiceStatus {
-        ServiceStatus { running: self.is_running(), api_url: self.api_url() }
+        let error = self.service_error.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        ServiceStatus { running: self.is_running(), api_url: self.api_url(), error }
     }
 
+    pub fn set_service_error(&self, error: Option<String>) {
+        *self.service_error.lock().unwrap_or_else(|e| e.into_inner()) = error;
+    }
+
+    /// Kabarkan status layanan ke UI dan tray.
     pub fn emit_service(&self) {
-        let _ = self.app.emit("service", self.service_status());
+        let status = self.service_status();
+        crate::tray::sync(&self.app, status.running, status.error.as_deref());
+        let _ = self.app.emit("service", status);
     }
 }

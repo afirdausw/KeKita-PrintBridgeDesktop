@@ -21,6 +21,20 @@ export interface LogEntry {
 
 export type PaperSize = 58 | 80;
 
+/** Peran printer: request dengan printer = nama peran dikirim ke printer ini (dan cadangannya). */
+export interface PrinterRole {
+  name: string;
+  printer: string;
+  /** Kosong = tanpa cadangan. */
+  backup: string;
+}
+
+/** Tambahan di bawah struk. */
+export interface PrintExtras {
+  qr?: string;
+  barcode?: string;
+}
+
 export interface PrintOptions {
   enableLogo: boolean;
   autoCut: boolean;
@@ -43,11 +57,12 @@ export interface Stats {
 
 /** Bentuk `application.json` dari backend Rust. */
 export interface BackendConfig {
-  api: { port: number; localhostOnly: boolean };
+  api: { port: number; localhostOnly: boolean; token: string };
   printer: PrintOptions & {
     paperSize: number;
     defaultPrinter: string;
     networkPrinters: string[];
+    roles: PrinterRole[];
   };
   ui: { closeToTray: boolean };
 }
@@ -56,6 +71,7 @@ export interface Snapshot {
   version: string;
   running: boolean;
   apiUrl: string;
+  serviceError: string | null;
   config: BackendConfig;
   autostart: boolean;
   stats: Stats;

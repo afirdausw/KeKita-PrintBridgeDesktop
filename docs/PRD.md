@@ -49,7 +49,13 @@ dan struk keluar di printer, tanpa instalasi driver khusus di browser.
 | 13 | Laci kasir & auto cut | ✅ Selesai |
 | 14 | Cetak teks bebas dari UI dengan pratinjau | ✅ Selesai |
 | 15 | Virtual Printer (pratinjau tanpa kertas) | ✅ Selesai |
-| 16 | Sambung ulang otomatis printer terputus | ⚠️ Saklar ada dan tersimpan, tapi **belum berpengaruh** |
+| 16 | Sambung ulang otomatis printer terputus | ✅ Selesai (coba ulang 2× saat gagal tersambung; tidak mengulang kiriman yang putus di tengah) |
+| 17 | Menu tray Jalankan/Hentikan layanan | ✅ Selesai |
+| 18 | Log tersimpan otomatis ke file harian | ✅ Selesai (`logs/`, disimpan 30 hari) |
+| 19 | Peringatan jelas saat port dipakai aplikasi lain | ✅ Selesai |
+| 20 | QR code & barcode (CODE128) di struk | ✅ Selesai |
+| 21 | Multi printer: peran (kasir/dapur/bar) + printer cadangan | ✅ Selesai |
+| 22 | Token API opsional | ✅ Selesai |
 
 ## Kebutuhan non-fungsional
 
@@ -64,5 +70,5 @@ dan struk keluar di printer, tanpa instalasi driver khusus di browser.
 
 ## Di luar cakupan v2.0
 
-Lihat [roadmap.md](roadmap.md): cetak HTML/PDF/gambar, QR/barcode, multi printer & grup, token autentikasi,
+Lihat [roadmap.md](roadmap.md): cetak HTML/PDF/gambar, cetak ke banyak printer dalam satu request,
 HTTPS, WebSocket/MQTT, auto update, cloud sync.

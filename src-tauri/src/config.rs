@@ -28,6 +28,8 @@ pub struct ApiConfig {
     pub port: u16,
     /// true = hanya bisa diakses dari komputer ini (127.0.0.1).
     pub localhost_only: bool,
+    /// Kalau diisi, setiap request (kecuali /status) wajib membawa token ini. Kosong = tanpa token.
+    pub token: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -42,6 +44,25 @@ pub struct PrinterConfig {
     pub auto_cut: bool,
     /// Printer LAN yang ditambahkan manual, format `ip[:port]`.
     pub network_printers: Vec<String>,
+    /// Peran printer, mis. "dapur" → printer tertentu (+ cadangan). Request bisa memakai nama peran.
+    pub roles: Vec<PrinterRole>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PrinterRole {
+    /// Nama peran yang dipakai di request, mis. "dapur" (tidak membedakan huruf besar/kecil).
+    pub name: String,
+    pub printer: String,
+    /// Printer cadangan kalau printer utama gagal tersambung. Kosong = tanpa cadangan.
+    pub backup: String,
+}
+
+impl PrinterConfig {
+    pub fn role(&self, name: &str) -> Option<&PrinterRole> {
+        let name = name.trim();
+        self.roles.iter().find(|r| !r.name.trim().is_empty() && r.name.trim().eq_ignore_ascii_case(name))
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -69,7 +90,7 @@ impl Default for AppInfo {
 
 impl Default for ApiConfig {
     fn default() -> Self {
-        Self { port: 8080, localhost_only: true }
+        Self { port: 8080, localhost_only: true, token: String::new() }
     }
 }
 
@@ -84,6 +105,7 @@ impl Default for PrinterConfig {
             enable_cash_drawer: false,
             auto_cut: true,
             network_printers: Vec::new(),
+            roles: Vec::new(),
         }
     }
 }
@@ -111,7 +133,7 @@ pub fn resolve_path(path: &str) -> PathBuf {
 pub fn load() -> (Config, Option<String>) {
     let path = base_dir().join(CONFIG_FILE);
     let (mut config, warning) = match std::fs::read_to_string(&path) {
-        Ok(text) => match serde_json::from_str::<Config>(&text) {
+        Ok(text) => match parse(&text) {
             Ok(c) => (c, None),
             // File rusak: pakai default, tapi JANGAN timpa file milik pengguna.
             Err(e) => (Config::default(), Some(format!("Gagal membaca {CONFIG_FILE}, memakai pengaturan bawaan: {e}"))),
@@ -129,7 +151,34 @@ pub fn load() -> (Config, Option<String>) {
     (config, warning)
 }
 
+/// Baca isi application.json. BOM UTF-8 (ditambahkan Notepad/PowerShell saat menyimpan) diabaikan.
+pub fn parse(text: &str) -> Result<Config, serde_json::Error> {
+    serde_json::from_str(text.trim_start_matches('\u{feff}'))
+}
+
 pub fn save(config: &Config) -> Result<(), String> {
     let text = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
     std::fs::write(base_dir().join(CONFIG_FILE), text).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_file_with_utf8_bom() {
+        let cfg = parse("\u{feff}{ \"api\": { \"port\": 18080 } }").unwrap();
+        assert_eq!(cfg.api.port, 18080);
+        assert!(cfg.api.localhost_only, "field yang tidak ada memakai nilai bawaan");
+    }
+
+    #[test]
+    fn reads_v1_java_config() {
+        let v1 = r#"{"application":{"name":"PrintBridge","version":"1.2.0"},"api":{"port":8080},
+            "printer":{"paperSize":58,"autoReconnect":false,"defaultPrinter":"COM9 (Standard Serial over Bluetooth link)",
+            "enableLogo":true,"logoPath":"config/logo.png","enableCashDrawer":true,"autoCut":false}}"#;
+        let cfg = parse(v1).unwrap();
+        assert_eq!((cfg.printer.paper_size, cfg.printer.enable_cash_drawer, cfg.printer.auto_cut), (58, true, false));
+        assert_eq!(cfg.printer.default_printer, "COM9 (Standard Serial over Bluetooth link)");
+    }
 }

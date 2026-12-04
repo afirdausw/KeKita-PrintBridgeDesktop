@@ -24,8 +24,29 @@ pub enum PrinterKind {
     Lan,
 }
 
+/// Kegagalan cetak, dibedakan supaya percobaan ulang tidak membuat struk tercetak dua kali.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PrintError {
+    /// Printer belum terhubung / tidak bisa dibuka. Belum ada data terkirim, aman dicoba ulang.
+    Connect(String),
+    /// Gagal di tengah pengiriman. Sebagian data mungkin sudah tercetak, jangan diulang.
+    Send(String),
+}
+
+impl PrintError {
+    pub fn retryable(&self) -> bool {
+        matches!(self, PrintError::Connect(_))
+    }
+
+    pub fn into_message(self) -> String {
+        match self {
+            PrintError::Connect(m) | PrintError::Send(m) => m,
+        }
+    }
+}
+
 pub trait Printer: Send + Sync {
-    fn print(&self, data: &[u8]) -> Result<(), String>;
+    fn print(&self, data: &[u8]) -> Result<(), PrintError>;
     /// Nama unik perangkat (dipakai sebagai kunci antrean).
     fn id(&self) -> String;
     fn kind(&self) -> PrinterKind;
@@ -35,7 +56,7 @@ pub trait Printer: Send + Sync {
 pub struct VirtualPrinter;
 
 impl Printer for VirtualPrinter {
-    fn print(&self, _data: &[u8]) -> Result<(), String> {
+    fn print(&self, _data: &[u8]) -> Result<(), PrintError> {
         Ok(())
     }
     fn id(&self) -> String {

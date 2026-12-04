@@ -7,6 +7,7 @@
   import Sidebar from "$lib/components/Sidebar.svelte";
   import Toasts from "$lib/components/Toasts.svelte";
   import PreviewModal from "$lib/components/PreviewModal.svelte";
+  import ConfirmDialog from "$lib/components/ConfirmDialog.svelte";
   import Dashboard from "$lib/views/Dashboard.svelte";
   import Printers from "$lib/views/Printers.svelte";
   import PrintText from "$lib/views/PrintText.svelte";
@@ -49,6 +50,7 @@
 
 <Toasts />
 <PreviewModal />
+<ConfirmDialog />
 
 <style>
   .window { height: 100vh; display: flex; flex-direction: column; background: var(--win); }

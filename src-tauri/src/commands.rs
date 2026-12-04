@@ -1,6 +1,6 @@
 //! Command yang dipanggil UI lewat `invoke`.
 
-use crate::config::Config;
+use crate::config::{Config, PrinterRole};
 use crate::logger::{LogEntry, LogStatus};
 use crate::printer::discovery::{self, PrinterInfo};
 use crate::state::{AppState, StatsSnapshot};
@@ -18,6 +18,7 @@ pub struct Snapshot {
     version: String,
     running: bool,
     api_url: String,
+    service_error: Option<String>,
     config: Config,
     autostart: bool,
     stats: StatsSnapshot,
@@ -38,6 +39,8 @@ pub struct Settings {
     localhost_only: bool,
     close_to_tray: bool,
     network_printers: Vec<String>,
+    roles: Vec<PrinterRole>,
+    token: String,
 }
 
 #[tauri::command]
@@ -46,6 +49,7 @@ pub fn get_snapshot(app: AppHandle, state: St) -> Snapshot {
         version: env!("CARGO_PKG_VERSION").into(),
         running: state.is_running(),
         api_url: state.api_url(),
+        service_error: state.service_status().error,
         config: state.config(),
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
         stats: state.stats(),
@@ -73,6 +77,8 @@ pub async fn update_settings(state: St<'_>, settings: Settings) -> Result<(), St
         c.printer.enable_cash_drawer = settings.enable_cash_drawer;
         c.printer.auto_reconnect = settings.auto_reconnect;
         c.printer.network_printers = settings.network_printers.clone();
+        c.printer.roles = settings.roles.clone();
+        c.api.token = settings.token.trim().to_string();
         c.api.port = settings.port;
         c.api.localhost_only = settings.localhost_only;
         c.ui.close_to_tray = settings.close_to_tray;
@@ -114,8 +120,14 @@ pub async fn test_print(state: St<'_>, printer: Option<String>) -> Result<String
 }
 
 #[tauri::command]
-pub async fn print_text(state: St<'_>, text: String, printer: Option<String>) -> Result<String, String> {
-    let req = service::PrintRequest { printer, text: Some(text), ..Default::default() };
+pub async fn print_text(
+    state: St<'_>,
+    text: String,
+    printer: Option<String>,
+    qr: Option<String>,
+    barcode: Option<String>,
+) -> Result<String, String> {
+    let req = service::PrintRequest { printer, text: Some(text), qr, barcode, ..Default::default() };
     service::print_request(state.inner().clone(), req).await
 }
 
@@ -127,6 +139,35 @@ pub fn clear_logs(state: St) {
 #[tauri::command]
 pub fn export_logs(state: St) -> Result<String, String> {
     state.logger.export()
+}
+
+/// Buka folder log harian di Windows Explorer.
+#[tauri::command]
+pub fn open_logs_folder() -> Result<(), String> {
+    let dir = crate::logger::log_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::process::Command::new("explorer").arg(&dir).spawn().map_err(|e| format!("Gagal membuka folder log: {e}"))?;
+    Ok(())
+}
+
+/// Hentikan layanan lalu tutup aplikasi (tombol power di sidebar, setelah konfirmasi di UI).
+#[tauri::command]
+pub fn quit_app(app: AppHandle) {
+    crate::quit(&app);
+}
+
+/// Tautan yang boleh dibuka dari UI (halaman Bantuan). Sengaja dibatasi supaya UI tidak bisa
+/// menjalankan alamat sembarang lewat Explorer.
+const EXTERNAL_LINKS: &[&str] = &["https://github.com/afirdausw"];
+
+/// Buka tautan di browser bawaan Windows.
+#[tauri::command]
+pub fn open_link(url: String) -> Result<(), String> {
+    if !EXTERNAL_LINKS.contains(&url.as_str()) {
+        return Err("Tautan tidak diizinkan".into());
+    }
+    std::process::Command::new("explorer").arg(&url).spawn().map_err(|e| format!("Gagal membuka tautan: {e}"))?;
+    Ok(())
 }
 
 /// Logo tersimpan (data URL) untuk pratinjau, atau None kalau belum ada.

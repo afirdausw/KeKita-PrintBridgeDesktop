@@ -1,17 +1,22 @@
 <script lang="ts">
   import { app } from "$lib/app.svelte";
   import Switch from "$lib/components/Switch.svelte";
+  import ServiceAlert from "$lib/components/ServiceAlert.svelte";
+  import TokenCard from "$lib/components/TokenCard.svelte";
 
   const ENDPOINTS = [
     { m: "GET", path: "/status", desc: "Status layanan" },
     { m: "GET", path: "/printers", desc: "Daftar printer" },
     { m: "POST", path: "/print", desc: "Cetak data" },
     { m: "POST", path: "/test", desc: "Test print" },
+    { m: "POST", path: "/openDrawer", desc: "Buka laci kasir" },
   ];
 </script>
 
 <h1 class="rise">Server</h1>
 <p class="sub rise">Pengaturan REST API lokal.</p>
+
+<ServiceAlert showSettings={false} />
 
 <div class="grid g2">
   <div class="card rise" style="--i:1">
@@ -30,6 +35,7 @@
     </div>
   </div>
 
+  <div>
   <div class="card rise" style="--i:2">
     <h3>Endpoint</h3>
     {#each ENDPOINTS as e, i}
@@ -37,6 +43,8 @@
         <span class="m {e.m.toLowerCase()}">{e.m}</span><code>{e.path}</code><span class="d">{e.desc}</span>
       </div>
     {/each}
+  </div>
+  <TokenCard index={4} />
   </div>
 </div>
 
