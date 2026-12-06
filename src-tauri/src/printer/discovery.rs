@@ -1,9 +1,11 @@
 //! Deteksi printer: Virtual, port COM (serial/Bluetooth), Windows Spooler, dan printer LAN dari config.
 
-use super::{PrinterKind, VIRTUAL_NAME, parse_network, spooler};
+use super::{PrinterKind, VIRTUAL_NAME, parse_network};
 use crate::config::Config;
 use serde::Serialize;
+#[cfg(windows)]
 use std::ptr::{null, null_mut};
+#[cfg(windows)]
 use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
     DIGCF_PRESENT, GUID_DEVCLASS_PORTS, SP_DEVINFO_DATA, SPDRP_FRIENDLYNAME, SetupDiDestroyDeviceInfoList,
     SetupDiEnumDeviceInfo, SetupDiGetClassDevsW, SetupDiGetDeviceRegistryPropertyW,
@@ -18,6 +20,9 @@ pub struct PrinterInfo {
     /// Nama field sama dengan respons `/printers` versi Java.
     #[serde(rename = "default")]
     pub is_default: bool,
+    /// Perangkat yang kemungkinan bukan printer (mis. headset Bluetooth). UI menaruhnya di grup terpisah.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub other: bool,
 }
 
 pub struct ComPort {
@@ -39,6 +44,7 @@ impl ComPort {
 }
 
 /// Port COM yang ada, lengkap dengan nama ramah dari Device Manager.
+#[cfg(windows)]
 pub fn com_ports() -> Vec<ComPort> {
     let mut ports = Vec::new();
     unsafe {
@@ -78,6 +84,7 @@ pub fn com_ports() -> Vec<ComPort> {
 }
 
 /// "Standard Serial over Bluetooth link (COM9)" → COM9 + deskripsi. Port LPT diabaikan.
+#[cfg(windows)]
 fn parse_friendly(friendly: &str) -> Option<ComPort> {
     let open = friendly.rfind('(')?;
     let port = friendly[open + 1..].trim_end_matches(')').trim();
@@ -89,13 +96,49 @@ fn parse_friendly(friendly: &str) -> Option<ComPort> {
 
 pub fn all(config: &Config) -> Vec<PrinterInfo> {
     let configured = config.printer.default_printer.trim();
-    let configured_port = configured.split_whitespace().next().unwrap_or("");
     let mut list = vec![PrinterInfo {
         name: VIRTUAL_NAME.into(),
         kind: PrinterKind::Virtual,
         detail: "Pratinjau di layar, tanpa kertas".into(),
         is_default: configured.eq_ignore_ascii_case(VIRTUAL_NAME),
+        other: false,
     }];
+
+    #[cfg(windows)]
+    add_windows_printers(&mut list, configured);
+
+    #[cfg(target_os = "android")]
+    for d in super::android_bt::paired() {
+        let name = super::android_bt::display_name(&d);
+        list.push(PrinterInfo {
+            is_default: !configured.is_empty()
+                && super::android_bt::address_from_name(configured).as_deref() == Some(d.address.to_ascii_uppercase().as_str()),
+            name,
+            kind: PrinterKind::Bluetooth,
+            detail: "Bluetooth SPP".into(),
+            other: d.is_other(),
+        });
+    }
+
+    for name in &config.printer.network_printers {
+        if let Some((_, port)) = parse_network(name) {
+            list.push(PrinterInfo {
+                name: name.clone(),
+                kind: PrinterKind::Lan,
+                detail: format!("Jaringan · TCP {port}"),
+                is_default: name.eq_ignore_ascii_case(configured),
+                other: false,
+            });
+        }
+    }
+    list
+}
+
+/// Port COM (serial/Bluetooth) dan printer Windows Spooler.
+#[cfg(windows)]
+fn add_windows_printers(list: &mut Vec<PrinterInfo>, configured: &str) {
+    use super::spooler;
+    let configured_port = configured.split_whitespace().next().unwrap_or("");
 
     for p in com_ports() {
         let bluetooth = p.description.to_ascii_lowercase().contains("bluetooth");
@@ -104,6 +147,7 @@ pub fn all(config: &Config) -> Vec<PrinterInfo> {
             name: p.display_name(),
             kind: if bluetooth { PrinterKind::Bluetooth } else { PrinterKind::Serial },
             detail: format!("{} · 9600 baud", if bluetooth { "Bluetooth SPP" } else { "Serial" }),
+            other: false,
         });
     }
 
@@ -114,18 +158,6 @@ pub fn all(config: &Config) -> Vec<PrinterInfo> {
         } else {
             name.eq_ignore_ascii_case(configured)
         };
-        list.push(PrinterInfo { name, kind: PrinterKind::Usb, detail: "Windows Spooler · RAW".into(), is_default });
+        list.push(PrinterInfo { name, kind: PrinterKind::Usb, detail: "Windows Spooler · RAW".into(), is_default, other: false });
     }
-
-    for name in &config.printer.network_printers {
-        if let Some((_, port)) = parse_network(name) {
-            list.push(PrinterInfo {
-                name: name.clone(),
-                kind: PrinterKind::Lan,
-                detail: format!("Jaringan · TCP {port}"),
-                is_default: name.eq_ignore_ascii_case(configured),
-            });
-        }
-    }
-    list
 }

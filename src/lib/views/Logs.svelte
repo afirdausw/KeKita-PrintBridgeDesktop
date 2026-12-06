@@ -25,7 +25,9 @@
 <div class="toolbar rise">
   <div><h1>Log</h1><p class="sub">Riwayat aktivitas aplikasi.</p></div>
   <div class="row">
-    <button class="btn sm" title="Log harian tersimpan otomatis di folder logs" onclick={() => app.openLogsFolder()}><Icon name="folder" size={14} />Buka folder</button>
+    {#if app.platform !== "android"}
+      <button class="btn sm" title="Log harian tersimpan otomatis di folder logs" onclick={() => app.openLogsFolder()}><Icon name="folder" size={14} />Buka folder</button>
+    {/if}
     <button class="btn sm" onclick={() => app.exportLogs()}><Icon name="download" size={14} />Ekspor</button>
     <button class="btn sm danger" disabled={!app.logs.length} onclick={() => app.clearLogs()}><Icon name="trash" size={14} />Bersihkan</button>
   </div>
@@ -49,9 +51,9 @@
           in:fly={{ y: -8, duration: 300, easing: cubicOut }}
           out:fade={{ duration: 160 }}
         >
-          <td class="time">{l.time}</td><td>{l.printer}</td>
+          <td class="time">{l.time}</td><td class="pr">{l.printer}</td>
           <td><span class="badge {STATUS[l.status][0]}">{STATUS[l.status][1]}</span></td>
-          <td>{l.message}</td>
+          <td class="msg">{l.message}</td>
         </tr>
       {/each}
     </tbody>
@@ -74,4 +76,17 @@
   .c { background: var(--card2); border-radius: 99px; padding: 0 7px; font-size: 11px; font-variant-numeric: tabular-nums; }
   .chip.on .c { background: rgba(91, 140, 255, 0.2); }
   .empty { color: var(--faint); text-align: center; padding: 26px 0 8px; }
+
+  /* Layar HP: tiap log jadi kartu dua baris (waktu · printer · status, lalu pesan). */
+  @media (max-width: 760px) {
+    thead { display: none; }
+    tbody tr {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center;
+      padding: 10px 0; border-top: 1px solid var(--line);
+    }
+    tbody tr:first-child { border-top: 0; padding-top: 0; }
+    td { padding: 0; border: 0; }
+    .pr { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .msg { grid-column: 1 / -1; overflow-wrap: anywhere; }
+  }
 </style>

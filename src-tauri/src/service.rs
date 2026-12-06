@@ -94,7 +94,9 @@ struct Job {
     copies: u32,
     /// Tambah logo / laci / potong kertas sesuai pengaturan.
     decorate: bool,
-    success: &'static str,
+    /// Boleh membuka laci kasir (kalau diaktifkan). Tiket dapur dan recap tidak membuka laci.
+    drawer: bool,
+    success: String,
 }
 
 /// Tujuan cetak setelah nama peran diterjemahkan ke printer.
@@ -151,7 +153,9 @@ fn execute(state: &AppState, job: Job) -> Result<String, String> {
     let paper = job.paper.unwrap_or(cfg.printer.paper_size);
 
     let bytes = if job.decorate {
-        let (bytes, warning) = escpos::decorate(&job.payload, &cfg.printer, paper);
+        let mut opts = cfg.printer.clone();
+        opts.enable_cash_drawer &= job.drawer;
+        let (bytes, warning) = escpos::decorate(&job.payload, &opts, paper);
         if let Some(w) = warning {
             state.log(&route.label, LogStatus::Info, w);
         }
@@ -187,7 +191,7 @@ fn execute(state: &AppState, job: Job) -> Result<String, String> {
                 // Pratinjau dari data asli (tanpa byte logo) supaya tidak muncul karakter sampah.
                 let _ = state.app.emit("virtual-print", escpos::printable_text(&job.payload));
             }
-            state.log(&used.1, LogStatus::Ok, job.success);
+            state.log(&used.1, LogStatus::Ok, job.success.clone());
             Ok(used.0)
         }
         Err(failure) => {
@@ -265,7 +269,8 @@ pub async fn print_request(state: Arc<AppState>, req: PrintRequest) -> Result<St
         copies: req.copies.unwrap_or(1),
         payload,
         decorate: true,
-        success: "Pencetakan berhasil diproses",
+        drawer: true,
+        success: "Pencetakan berhasil diproses".into(),
     };
     run(state, job).await
 }
@@ -274,23 +279,185 @@ pub async fn print_raw(state: Arc<AppState>, printer: Option<String>, bytes: Vec
     if bytes.is_empty() {
         return Err("Byte data cetak tidak boleh kosong.".into());
     }
-    let job = Job { printer, payload: bytes, paper: None, copies: 1, decorate: true, success: "Pencetakan berhasil diproses" };
+    let job = Job {
+        printer,
+        payload: bytes,
+        paper: None,
+        copies: 1,
+        decorate: true,
+        drawer: true,
+        success: "Pencetakan berhasil diproses".into(),
+    };
     run(state, job).await
+}
+
+/// Printer Wi-Fi: byte dari perangkat lain diteruskan apa adanya (pengirim sudah merakit logo, potong
+/// kertas, dsb.), jadi tanpa dekorasi. Blocking: dipanggil dari thread koneksi.
+pub fn print_passthrough_blocking(state: &AppState, printer: Option<String>, bytes: Vec<u8>, from: &str) -> Result<String, String> {
+    // Jangan teruskan ke printer LAN: bisa berputar tanpa henti (ke diri sendiri, atau dua perangkat saling meneruskan).
+    let cfg = state.config();
+    if let Ok(r) = route(&cfg, printer.as_deref().filter(|p| !p.trim().is_empty()))
+        && printer::resolve(&r.primary).kind() == PrinterKind::Lan
+    {
+        let msg = "Printer Wi-Fi tidak bisa meneruskan ke printer LAN. Pilih printer Bluetooth/USB di \"Teruskan ke\".";
+        state.log("—", LogStatus::Err, msg);
+        return Err(msg.into());
+    }
+    let job = Job {
+        printer: printer.filter(|p| !p.trim().is_empty()),
+        payload: bytes,
+        paper: None,
+        copies: 1,
+        decorate: false,
+        drawer: false,
+        success: format!("Cetakan dari {from} diteruskan (printer Wi-Fi)"),
+    };
+    execute(state, job)
 }
 
 pub async fn test_print(state: Arc<AppState>, printer: Option<String>, paper: Option<u8>) -> Result<String, String> {
     let cfg = state.config();
     let paper = paper.unwrap_or(cfg.printer.paper_size);
     let payload = escpos::test_payload(paper, &cfg.application.name, &cfg.application.version);
-    let job = Job { printer, payload, paper: Some(paper), copies: 1, decorate: true, success: "Test print berhasil" };
+    let job = Job {
+        printer,
+        payload,
+        paper: Some(paper),
+        copies: 1,
+        decorate: true,
+        drawer: true,
+        success: "Test print berhasil".into(),
+    };
     run(state, job).await
 }
 
 pub async fn open_drawer(state: Arc<AppState>, printer: Option<String>) -> Result<String, String> {
     let mut payload = escpos::INIT.to_vec();
     payload.extend_from_slice(&escpos::OPEN_DRAWER);
-    let job = Job { printer, payload, paper: None, copies: 1, decorate: false, success: "Laci kasir dibuka" };
+    let job = Job {
+        printer,
+        payload,
+        paper: None,
+        copies: 1,
+        decorate: false,
+        drawer: false,
+        success: "Laci kasir dibuka".into(),
+    };
     run(state, job).await
+}
+
+/// Asal struk, untuk pesan log.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ReceiptSource {
+    /// Mode Antrean (server aplikasi web).
+    Queue,
+    /// Mode Bridge (POST /receipt dari aplikasi web di perangkat ini).
+    Local,
+    /// Tombol cetak uji di UI.
+    Ui,
+}
+
+pub enum ReceiptOutcome {
+    Printed,
+    /// Sudah tercetak sebelumnya (kunci `id` / `job_id` sama): tidak dicetak ulang.
+    Duplicate,
+}
+
+pub enum ReceiptError {
+    /// Data struk tidak valid. Mengulang tidak akan membantu.
+    Invalid(String),
+    /// Gagal mencetak (printer mati, dsb.). Boleh dicoba lagi.
+    Print(String),
+}
+
+impl ReceiptError {
+    pub fn message(&self) -> &str {
+        match self {
+            ReceiptError::Invalid(m) | ReceiptError::Print(m) => m,
+        }
+    }
+}
+
+/// Rakit struk dari JSON transaksi lalu cetak (blocking). Dipakai antrean, endpoint `/receipt`, dan UI.
+pub fn print_receipt_blocking(
+    state: &AppState,
+    root: &crate::receipt::Obj,
+    printer: Option<String>,
+    copies: u32,
+    source: ReceiptSource,
+) -> Result<ReceiptOutcome, ReceiptError> {
+    use crate::receipt::{self, ReceiptSettings};
+
+    let from_queue = source == ReceiptSource::Queue;
+    let mut keys = receipt::job_keys(root);
+    if keys.is_empty() && from_queue {
+        // Baris antrean tanpa id: cegah tercetak tiap pengecekan, sama seperti hotfix versi Java.
+        use md5::{Digest, Md5};
+        let digest = Md5::digest(serde_json::to_string(root).unwrap_or_default().as_bytes());
+        keys.push(format!("h:{}", digest.iter().map(|b| format!("{b:02x}")).collect::<String>()));
+    }
+    if source != ReceiptSource::Ui && crate::printed::was_printed(&keys) {
+        return Ok(ReceiptOutcome::Duplicate);
+    }
+
+    let cfg = state.config();
+    let paper = cfg.printer.paper_size;
+    let settings = ReceiptSettings::from_config(&cfg.receipt);
+    let rendered = receipt::render(root, &settings, paper, from_queue).map_err(|e| {
+        state.stats.failed.fetch_add(1, Ordering::Relaxed);
+        state.log("—", LogStatus::Err, e.clone());
+        state.emit_stats();
+        ReceiptError::Invalid(e)
+    })?;
+
+    // Header/footer dari payload disimpan sebagai pengaturan (perilaku versi Java).
+    let (header, footer) = (rendered.header.clone(), rendered.footer.clone());
+    if header.as_ref().is_some_and(|h| *h != cfg.receipt.header_text)
+        || footer.as_ref().is_some_and(|f| *f != cfg.receipt.footer_text)
+    {
+        let _ = state.update_config(|c| {
+            if let Some(h) = header {
+                c.receipt.header_text = h;
+            }
+            if let Some(f) = footer {
+                c.receipt.footer_text = f;
+            }
+        });
+    }
+
+    let origin = match source {
+        ReceiptSource::Queue => " (antrean)",
+        ReceiptSource::Local => " (langsung)",
+        ReceiptSource::Ui => " (uji)",
+    };
+    let invoice = crate::receipt::invoice_label(root);
+    let job = Job {
+        printer: printer.filter(|p| !p.trim().is_empty()),
+        payload: rendered.bytes,
+        paper: Some(paper),
+        copies,
+        decorate: true,
+        drawer: rendered.kind == receipt::Kind::Bill,
+        success: format!("Struk {}{invoice} dicetak{origin}", rendered.kind.label()),
+    };
+    execute(state, job).map_err(ReceiptError::Print)?;
+    if source != ReceiptSource::Ui {
+        crate::printed::remember(&keys);
+    }
+    Ok(ReceiptOutcome::Printed)
+}
+
+/// Versi async untuk server HTTP dan command UI.
+pub async fn print_receipt(
+    state: Arc<AppState>,
+    root: crate::receipt::Obj,
+    printer: Option<String>,
+    copies: u32,
+    source: ReceiptSource,
+) -> Result<ReceiptOutcome, ReceiptError> {
+    tauri::async_runtime::spawn_blocking(move || print_receipt_blocking(&state, &root, printer, copies, source))
+        .await
+        .map_err(|e| ReceiptError::Print(format!("Tugas cetak gagal dijalankan: {e}")))?
 }
 
 #[cfg(test)]

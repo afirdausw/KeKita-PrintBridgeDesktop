@@ -2,7 +2,7 @@
   import { fly } from "svelte/transition";
   import { flip } from "svelte/animate";
   import { cubicOut } from "svelte/easing";
-  import { app } from "$lib/app.svelte";
+  import { app, shortName } from "$lib/app.svelte";
   import Icon from "./Icon.svelte";
 
   let { index = 0 }: { index?: number } = $props();
@@ -16,7 +16,6 @@
     const names = app.printers.map((p) => p.name);
     return current && !names.includes(current) ? [current, ...names] : names;
   };
-  const shortName = (name: string) => name.split(" (")[0];
   const duplicate = (i: number) => {
     const name = app.roles[i].name.trim().toLowerCase();
     return !!name && app.roles.some((r, j) => j !== i && r.name.trim().toLowerCase() === name);

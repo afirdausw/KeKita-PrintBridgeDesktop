@@ -77,6 +77,9 @@ Terima kasih!`);
 
 <style>
   .wrap { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) 380px; }
+  @media (max-width: 980px) {
+    .wrap { grid-template-columns: minmax(0, 1fr); }
+  }
   textarea { min-height: 220px; resize: vertical; font: 13px/1.5 var(--mono); }
   .mono { font-family: var(--mono); font-size: 13px; }
   .field label small { color: var(--faint); font-weight: 400; }

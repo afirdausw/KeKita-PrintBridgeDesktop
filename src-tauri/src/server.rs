@@ -105,6 +105,8 @@ fn routes(state: AppStateArc) -> Router {
         .route("/print", post(print))
         .route("/print/raw", post(print))
         .route("/printer/raw", post(print))
+        .route("/receipt", post(print_receipt))
+        .route("/print/receipt", post(print_receipt))
         .route("/test", post(test))
         .route("/openDrawer", post(open_drawer))
         .fallback(|| async { fail(StatusCode::NOT_FOUND, "Endpoint tidak ditemukan") })
@@ -218,6 +220,29 @@ fn looks_like_json(body: &[u8]) -> bool {
 
 fn parse_body(body: &Bytes) -> PrintRequest {
     serde_json::from_slice(body).unwrap_or_default()
+}
+
+/// Struk dari data transaksi (Mode Bridge): JSON sama dengan baris antrean (`tipe` bill / recap / order),
+/// ditambah opsional `printer`, `copies`, dan `job_id` (anti cetak dua kali).
+async fn print_receipt(State(state): State<AppStateArc>, Query(q): Query<PrinterQuery>, body: Bytes) -> Response {
+    let root = match serde_json::from_slice::<Value>(&body) {
+        Ok(Value::Object(o)) => o,
+        Ok(_) => return fail(StatusCode::BAD_REQUEST, "Body harus berupa objek JSON."),
+        Err(e) => return fail(StatusCode::BAD_REQUEST, format!("JSON tidak valid (pastikan dikirim sebagai UTF-8): {e}")),
+    };
+    let printer = root
+        .get("printer")
+        .and_then(Value::as_str)
+        .filter(|p| !p.trim().is_empty())
+        .map(String::from)
+        .or(q.printer);
+    let copies = root.get("copies").and_then(Value::as_u64).unwrap_or(1).clamp(1, 10) as u32;
+    match service::print_receipt(state, root, printer, copies, service::ReceiptSource::Local).await {
+        Ok(service::ReceiptOutcome::Printed) => ok("Print success", json!({ "duplicate": false })),
+        Ok(service::ReceiptOutcome::Duplicate) => ok("Struk ini sudah dicetak sebelumnya", json!({ "duplicate": true })),
+        Err(service::ReceiptError::Invalid(e)) => fail(StatusCode::BAD_REQUEST, e),
+        Err(service::ReceiptError::Print(e)) => fail(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
 }
 
 async fn test(State(state): State<AppStateArc>, Query(q): Query<PrinterQuery>, body: Bytes) -> Response {

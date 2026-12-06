@@ -4,8 +4,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
-  LogEntry, LogStatus, PaperSize, PrintExtras, PrintOptions, PrinterInfo, PrinterRole, ServerOptions, Snapshot, Stats,
-  ViewId,
+  AndroidAutostart, LogEntry, NetPrinterOptions, NetPrinterStatus, LogStatus, PaperSize, Platform, PrintExtras, PrintOptions, PrinterInfo, PrinterRole, QueueOptions, QueueStatus,
+  ReceiptKind, ReceiptOptions, ServerOptions, Snapshot, Stats, ViewId,
 } from "./types";
 import type { IconName } from "./components/Icon.svelte";
 
@@ -38,10 +38,38 @@ export const withExtras = (text: string, { qr, barcode }: PrintExtras = {}) =>
     .filter(Boolean)
     .join("\n\n");
 
+/**
+ * Pisahkan nama printer jadi judul + keterangan dalam kurung:
+ * "RPP02N (86:67:7A:91:06:ED)" → { title: "RPP02N", sub: "86:67:7A:91:06:ED" }.
+ */
+export const splitPrinterName = (name: string) => {
+  const m = /^(.*?)\s*\(([^()]*)\)$/.exec(name.trim());
+  return m && m[1] ? { title: m[1], sub: m[2] } : { title: name.trim(), sub: "" };
+};
+/** Nama pendek untuk label dan pilihan, mis. "COM9" atau "RPP02N". */
+export const shortName = (name: string) => splitPrinterName(name).title;
+
 /** Token acak 32 karakter (huruf & angka) untuk API. */
 const randomToken = () => {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => chars[b % chars.length]).join("");
+};
+
+/** Pratinjau kasar untuk mode demo (browser tanpa Tauri). Struk asli dirakit backend. */
+const demoReceipt = (kind: ReceiptKind, r: ReceiptOptions, paper: PaperSize) => {
+  const w = paper === 80 ? 45 : 31;
+  const center = (s: string) => s.padStart(Math.floor((w + s.length) / 2));
+  const line = (a: string, b: string) => a.padEnd(w - 10) + " " + b.padStart(10);
+  const sep = "-".repeat(w);
+  const header = (r.headerText || "NAMA TOKO").split("\n").map(center).join("\n");
+  if (kind === "order") {
+    return [center("MEJA 2"), center("Pesanan Dapur"), sep, "No      : #250823001", "Pelayan : Andi", sep, "1x Special Juice", "   - Carrot", "1x Cappucino", "   * Less sugar", sep, "Total item: 2"].join("\n");
+  }
+  if (kind === "recap") {
+    return [header, sep, center("LAPORAN PENJUALAN"), "Dari   : 08:00", "Sampai : 16:00", sep, line("Subtotal", "546.000"), sep, line("TOTAL", "628.000")].join("\n");
+  }
+  const inv = `${r.hashInvoice ? "#" : ""}${r.randomizeInvoice ? "6B1F0C2A9D3E4" : "250823001"}`;
+  return [header, sep, `Invoice    : ${inv}`, "Kasir      : Kasir Pagi", sep, line("1x Special Juice - Carrot", "30.000"), line("1x Cappucino", "33.000"), sep, line("TOTAL DIBAYAR", "165.000"), "", center("*** Lunas ***"), (r.footerText || "").split("\n").map(center).join("\n")].join("\n");
 };
 
 const readAsDataUrl = (file: File) =>
@@ -83,7 +111,44 @@ class AppState {
   logo = $state<string | null>(null);
   logoBusy = $state(false);
 
+  platform = $state<Platform>("desktop");
+  /** Menu "Lainnya" di tab bawah (mobile) sedang terbuka. */
+  moreOpen = $state(false);
+  /** Android: izin yang dibutuhkan supaya bisa jalan otomatis saat perangkat menyala. */
+  androidAutostart = $state<AndroidAutostart>({ enabled: true, overlayNeeded: false, xiaomi: false });
+  /** Layar sempit (browser preview). Di Android selalu tampilan mobile. */
+  narrow = $state(typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches);
+  mobile = $derived(this.platform === "android" || this.narrow);
+
+  /** Nama klien hasil aktivasi kode akses; kosong = belum aktivasi. */
+  client = $state("");
+  activating = $state(false);
+  receipt = $state<ReceiptOptions>({
+    template: 1, language: "indonesia", hashInvoice: true, randomizeInvoice: false, headerText: "", footerText: "Terima kasih",
+  });
+  queue = $state<QueueOptions>({ enabled: false, url: "", intervalSecs: 3, printer: "" });
+  queueStatus = $state<QueueStatus>({ active: false, lastCheck: null, error: null, printed: 0 });
+  netPrinter = $state<NetPrinterOptions>({ enabled: false, port: 9100, printer: "" });
+  netPrinterStatus = $state<NetPrinterStatus>({ active: false, port: 9100, address: null, error: null });
+  /** Naik setiap pengaturan tersimpan di backend (pratinjau struk memuat ulang). */
+  savedVersion = $state(0);
+  /** Ringkasan Mode Antrean untuk Dashboard dan halaman Struk. */
+  queueSummary = $derived.by((): { tone: "off" | "ok" | "err" | "wait"; text: string } => {
+    const s = this.queueStatus;
+    if (!this.queue.enabled) return { tone: "off", text: "Mode Antrean mati" };
+    if (!this.queue.url.trim()) return { tone: "err", text: "Isi URL server dulu" };
+    if (!this.running) return { tone: "err", text: "Layanan berhenti, antrean tidak dicek" };
+    if (s.error) return { tone: "err", text: s.error };
+    if (s.lastCheck) return { tone: "ok", text: `Dicek ${s.lastCheck} · ${s.printed} struk tercetak sejak dibuka` };
+    return { tone: "wait", text: "Menunggu pengecekan pertama…" };
+  });
+
   apiUrl = $derived(`http://127.0.0.1:${this.server.port}`);
+  /** Pilihan tujuan cetak (peran printer, lalu printer terdeteksi) untuk Mode Antrean dan printer Wi-Fi. */
+  printTargets = $derived([
+    ...this.roles.filter((r) => r.name.trim()).map((r) => ({ value: r.name.trim(), label: `Peran: ${r.name.trim()}` })),
+    ...this.printers.filter((p) => !p.other).map((p) => ({ value: p.name, label: shortName(p.name) })),
+  ]);
   columns = $derived(this.paper === 80 ? 48 : 32);
   active = $derived(this.printers.find((p) => p.name === this.activePrinter));
 
@@ -96,11 +161,22 @@ class AppState {
   async init() {
     if (this.started) return;
     this.started = true;
+    if (typeof window !== "undefined") {
+      window.matchMedia("(max-width: 760px)").addEventListener("change", (e) => (this.narrow = e.matches));
+    }
     if (!isTauri) return this.loadDemo();
 
     try {
       const snap = await invoke<Snapshot>("get_snapshot");
       this.applySnapshot(snap);
+      if (this.platform === "android") {
+        // Sebelum persistChanges(): nilai autostart awal tidak dianggap perubahan dari pengguna.
+        await Promise.all([this.installBackHandler(), this.loadAutostart()]);
+        // Kembali dari layar pengaturan Android (izin overlay / Autostart): muat ulang statusnya.
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) this.loadAutostart().catch(() => {});
+        });
+      }
       await Promise.all([
         listen<LogEntry>("log", (e) => {
           this.logs.unshift(e.payload);
@@ -112,6 +188,8 @@ class AppState {
           this.serviceError = e.payload.error;
         }),
         listen<string>("virtual-print", (e) => (this.preview = e.payload)),
+        listen<QueueStatus>("queue", (e) => (this.queueStatus = e.payload)),
+        listen<NetPrinterStatus>("netprinter", (e) => (this.netPrinterStatus = e.payload)),
       ]);
       this.logo = await invoke<string | null>("get_logo");
       await this.rescan(false);
@@ -145,12 +223,28 @@ class AppState {
     };
     this.stats = s.stats;
     this.logs = s.logs;
+    this.platform = s.platform;
+    this.applyReceiptConfig(c);
+    this.queueStatus = s.queue;
+    this.netPrinter = { ...c.netPrinter };
+    this.netPrinterStatus = s.netPrinter;
+  }
+
+  private applyReceiptConfig(c: Snapshot["config"]) {
+    const { client, ...receipt } = c.receipt;
+    this.client = client;
+    this.receipt = { ...receipt, template: ([1, 2, 3].includes(receipt.template) ? receipt.template : 1) as 1 | 2 | 3 };
+    this.queue = { ...c.queue };
   }
 
   /** Simpan otomatis setiap kali pengaturan berubah (ditunda sebentar supaya tidak menyimpan tiap ketikan). */
   private persistChanges() {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let receiptTimer: ReturnType<typeof setTimeout> | undefined;
     let firstSettings = true;
+    let firstReceipt = true;
+    let netTimer: ReturnType<typeof setTimeout> | undefined;
+    let firstNet = true;
     let lastAutostart = this.server.autoStart;
 
     $effect.root(() => {
@@ -170,7 +264,36 @@ class AppState {
         if (!Number.isInteger(settings.port) || settings.port < 1 || settings.port > 65535) return;
         clearTimeout(timer);
         timer = setTimeout(() => {
-          invoke("update_settings", { settings }).catch((e) => this.toast(errText(e), "err"));
+          invoke("update_settings", { settings })
+            .then(() => (this.savedVersion += 1))
+            .catch((e) => this.toast(errText(e), "err"));
+        }, 450);
+      });
+
+      $effect(() => {
+        const settings = { ...$state.snapshot(this.netPrinter), port: Number(this.netPrinter.port) };
+        if (firstNet) return void (firstNet = false);
+        if (!Number.isInteger(settings.port) || settings.port < 1024 || settings.port > 65535) return;
+        clearTimeout(netTimer);
+        netTimer = setTimeout(() => {
+          invoke("update_net_printer", { settings }).catch((e) => this.toast(errText(e), "err"));
+        }, 450);
+      });
+
+      $effect(() => {
+        const settings = {
+          ...$state.snapshot(this.receipt),
+          queueEnabled: this.queue.enabled,
+          queueUrl: this.queue.url.trim(),
+          queueInterval: Number(this.queue.intervalSecs) || 3,
+          queuePrinter: this.queue.printer,
+        };
+        if (firstReceipt) return void (firstReceipt = false);
+        clearTimeout(receiptTimer);
+        receiptTimer = setTimeout(() => {
+          invoke("update_receipt_settings", { settings })
+            .then(() => (this.savedVersion += 1))
+            .catch((e) => this.toast(errText(e), "err"));
         }, 450);
       });
 
@@ -179,7 +302,10 @@ class AppState {
         if (enabled === lastAutostart) return;
         lastAutostart = enabled;
         invoke("set_autostart", { enabled })
-          .then(() => this.toast(enabled ? "Autostart diaktifkan" : "Autostart dimatikan", "info"))
+          .then(() => {
+            this.toast(enabled ? "Autostart diaktifkan" : "Autostart dimatikan", "info");
+            if (this.platform === "android") return this.loadAutostart();
+          })
           .catch((e) => {
             this.toast(errText(e), "err");
             lastAutostart = !enabled;
@@ -187,6 +313,44 @@ class AppState {
           });
       });
     });
+  }
+
+  /**
+   * Tombol back Android, lewat API resmi Tauri (`onBackButtonPress`). Urutan: tutup dialog/menu →
+   * kembali ke Beranda → di Beranda, tekan dua kali dalam 2 detik untuk pindah ke latar.
+   * Aplikasi tidak ditutup, supaya layanan cetak dan Mode Antrean tetap berjalan.
+   */
+  private async installBackHandler() {
+    const { onBackButtonPress } = await import("@tauri-apps/api/app");
+    let lastPress = 0;
+    await onBackButtonPress(() => {
+      if (this.confirmRequest) return this.answerConfirm(false);
+      if (this.preview !== null) return void (this.preview = null);
+      if (this.moreOpen) return void (this.moreOpen = false);
+      if (this.view !== "dashboard") return this.go("dashboard");
+
+      const now = Date.now();
+      if (now - lastPress < 2000) {
+        lastPress = 0;
+        invoke("move_to_background").catch((e) => this.toast(errText(e), "err"));
+        return;
+      }
+      lastPress = now;
+      this.toast("Tekan kembali sekali lagi untuk keluar", "info");
+    });
+  }
+
+  /** Android: status jalan otomatis saat perangkat menyala, dan izin yang masih kurang. */
+  async loadAutostart() {
+    const status = await invoke<AndroidAutostart | null>("android_autostart_status");
+    if (status) {
+      this.androidAutostart = status;
+      this.server.autoStart = status.enabled;
+    }
+  }
+
+  async openAndroidSettings(page: "overlay" | "autostart") {
+    await invoke("open_android_settings", { page }).catch((e) => this.toast(errText(e), "err"));
   }
 
   // ---------- navigasi & notifikasi ----------
@@ -403,6 +567,75 @@ class AppState {
     }
   }
 
+  // ---------- struk & antrean ----------
+
+  /** Aktifkan kode akses klien: backend mengisi URL antrean, header/footer, dan logo struk. */
+  async activate(code: string) {
+    if (this.activating || !code.trim()) return false;
+    this.activating = true;
+    try {
+      if (!isTauri) {
+        await new Promise((r) => setTimeout(r, 700));
+        this.client = "Kusuma Kitchen (demo)";
+      } else {
+        this.client = await invoke<string>("activate", { code: code.trim() });
+        const snap = await invoke<Snapshot>("get_snapshot");
+        this.applyReceiptConfig(snap.config);
+        this.options.enableLogo = snap.config.printer.enableLogo;
+        this.logo = await invoke<string | null>("get_logo");
+      }
+      this.toast(`Aktivasi berhasil: ${this.client}`);
+      return true;
+    } catch (e) {
+      this.toast(errText(e), "err");
+      return false;
+    } finally {
+      this.activating = false;
+    }
+  }
+
+  async deactivate() {
+    const ok = await this.confirm({
+      title: "Lepas aktivasi?",
+      message: `Data klien ${this.client} dilepas dan Mode Antrean dimatikan. Pengaturan printer tetap.`,
+      confirmLabel: "Lepas aktivasi",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      if (isTauri) await invoke("deactivate");
+      this.client = "";
+      this.queue.enabled = false;
+      this.queue.url = "";
+      this.toast("Aktivasi dilepas", "info");
+    } catch (e) {
+      this.toast(errText(e), "err");
+    }
+  }
+
+  /** Teks pratinjau struk contoh dengan pengaturan tersimpan. */
+  async previewReceipt(kind: ReceiptKind) {
+    if (!isTauri) return demoReceipt(kind, this.receipt, this.paper);
+    return invoke<string>("preview_receipt", { kind });
+  }
+
+  async printSample(kind: ReceiptKind) {
+    if (this.printing) return;
+    if (!isTauri) {
+      this.preview = demoReceipt(kind, this.receipt, this.paper);
+      return;
+    }
+    this.printing = true;
+    try {
+      await invoke("print_sample_receipt", { kind, printer: this.activePrinter });
+      if (this.activePrinter !== VIRTUAL_PRINTER) this.toast("Struk contoh dikirim ke printer");
+    } catch (e) {
+      this.toast(errText(e), "err");
+    } finally {
+      this.printing = false;
+    }
+  }
+
   // ---------- mode demo (browser tanpa Tauri) ----------
 
   testReceipt() {
@@ -431,8 +664,17 @@ class AppState {
       { name: "COM9 (Standard Serial over Bluetooth link)", type: "bluetooth", detail: "Bluetooth SPP · 9600 baud" },
       { name: "POS-80C", type: "usb", detail: "Windows Spooler · RAW" },
       { name: "192.168.1.200:9100", type: "lan", detail: "Jaringan · TCP 9100" },
+      { name: "RPP02N (86:67:7A:91:06:ED)", type: "bluetooth", detail: "Bluetooth SPP" },
+      { name: "SOUNDPEATS Clear (7D:67:E3:29:9A:7C)", type: "bluetooth", detail: "Bluetooth SPP", other: true },
+      { name: "4Connect MF Audio Receiver (E8:53:61:6D:17:52)", type: "bluetooth", detail: "Bluetooth SPP", other: true },
     ];
     this.stats = { jobs: 128, queue: 0, successRate: 99.2 };
+    this.client = "Kusuma Kitchen";
+    this.receipt.headerText = "KUSUMA KITCHEN\nJl. Merdeka No. 1";
+    this.queue = { enabled: true, url: "https://pos.kusuma.id/api/", intervalSecs: 3, printer: "" };
+    this.queueStatus = { active: true, lastCheck: "10:42:30", error: null, printed: 37 };
+    this.netPrinter = { enabled: true, port: 9100, printer: "" };
+    this.netPrinterStatus = { active: true, port: 9100, address: "192.168.1.102", error: null };
     this.logs = ([
       { id: nextId(), time: "10:30:10", printer: "—", status: "info", message: "Aplikasi dimulai" },
       { id: nextId(), time: "10:30:11", printer: "—", status: "info", message: "HTTP Server berjalan di port 8080" },

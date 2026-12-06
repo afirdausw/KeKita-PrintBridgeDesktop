@@ -1,6 +1,6 @@
 [package]
 name = "printbridge"
-version = "2.0.0"
+version = "2.0.2"
 description = "PrintBridge - jembatan cetak ESC/POS untuk aplikasi web"
 authors = ["Robotku"]
 edition = "2024"
@@ -14,18 +14,25 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
-tauri-plugin-single-instance = "2"
-tauri-plugin-autostart = "2"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# preserve_order: urutan key JSON dipertahankan (mis. daftar bank EDC di recap), sama seperti org.json Android
+serde_json = { version = "1", features = ["preserve_order"] }
+# Klien HTTP untuk Mode Antrean dan aktivasi (rustls: jalan sama di Windows dan Android)
+ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
+md-5 = "0.10"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 tokio = { version = "1", features = ["net", "sync", "time", "rt"] }
-serialport = { version = "4", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
+# Hanya desktop (tidak ada di Android/iOS)
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = "2"
+tauri-plugin-autostart = "2"
+
 [target.'cfg(windows)'.dependencies]
+serialport = { version = "4", default-features = false }
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_Graphics_Gdi",

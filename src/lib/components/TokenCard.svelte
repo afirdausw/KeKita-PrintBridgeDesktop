@@ -13,7 +13,7 @@
 </script>
 
 <div class="card mt rise" style="--i:{index}">
-  <div class="head">
+  <div class="card-head">
     <h3>Token API</h3>
     <span class="badge" class:b-ok={hasToken}>{hasToken ? "Aktif" : "Tidak dipakai"}</span>
   </div>
@@ -56,13 +56,6 @@
 </div>
 
 <style>
-  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  .head h3 { margin: 0; }
-  .intro { color: var(--muted); font-size: 12.5px; margin-bottom: 12px; }
-  code { font: 12px var(--mono); color: var(--text); background: var(--bg); padding: 1px 5px; border-radius: 5px; }
   .mono { font-family: var(--mono); font-size: 13px; }
-  .warn {
-    margin-bottom: 12px; padding: 10px 12px; border-radius: 9px; font-size: 12.5px;
-    background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(251, 191, 36, 0.3);
-  }
+  .warn { margin-bottom: 12px; }
 </style>

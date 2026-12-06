@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Depan ikon adaptif: printer putih (path sama dengan ikon "printer" di src/lib/components/Icon.svelte).
+  Ikon 24 unit diperbesar 2,2x (sekitar 53 dp) di tengah kanvas 108 dp, di dalam zona aman 66 dp
+  supaya tidak terpotong oleh bentuk lingkaran/kotak launcher.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="2.2"
+        android:scaleY="2.2"
+        android:translateX="27.6"
+        android:translateY="27.6">
+        <path
+            android:pathData="M6,9V3h12v6M6,18H4a2,2 0,0 1,-2 -2v-5a2,2 0,0 1,2 -2h16a2,2 0,0 1,2 2v5a2,2 0,0 1,-2 2h-2M6,14h12v7H6z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.1"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

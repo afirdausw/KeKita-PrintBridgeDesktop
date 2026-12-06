@@ -1,7 +1,11 @@
 //! Jenis-jenis printer dan cara memilihnya dari nama.
 
+#[cfg(target_os = "android")]
+pub mod android_bt;
 mod network;
+#[cfg(windows)]
 mod serial;
+#[cfg(windows)]
 mod spooler;
 pub mod discovery;
 
@@ -9,7 +13,9 @@ use serde::Serialize;
 use std::net::Ipv4Addr;
 
 pub use network::NetworkPrinter;
+#[cfg(windows)]
 pub use serial::SerialPrinter;
+#[cfg(windows)]
 pub use spooler::SpoolerPrinter;
 
 pub const VIRTUAL_NAME: &str = "Virtual Printer (Simulasi/Preview)";
@@ -74,14 +80,39 @@ pub fn resolve(name: &str) -> Box<dyn Printer> {
     if name.is_empty() || name.eq_ignore_ascii_case(VIRTUAL_NAME) {
         return Box::new(VirtualPrinter);
     }
+    #[cfg(windows)]
     if let Some(port) = com_port(name) {
         let bluetooth = name.to_ascii_lowercase().contains("bluetooth");
         return Box::new(SerialPrinter::new(port.to_string(), bluetooth));
     }
+    #[cfg(target_os = "android")]
+    if let Some(address) = android_bt::address_from_name(name) {
+        return Box::new(android_bt::AndroidBtPrinter::new(address));
+    }
     if let Some((ip, port)) = parse_network(name) {
         return Box::new(NetworkPrinter::new(ip, port));
     }
-    Box::new(SpoolerPrinter::new(name.to_string()))
+    #[cfg(windows)]
+    return Box::new(SpoolerPrinter::new(name.to_string()));
+    #[cfg(not(windows))]
+    Box::new(UnsupportedPrinter(name.to_string()))
+}
+
+/// Nama printer yang tidak dikenali di platform ini (mis. nama printer Windows di Android).
+#[cfg(not(windows))]
+pub struct UnsupportedPrinter(String);
+
+#[cfg(not(windows))]
+impl Printer for UnsupportedPrinter {
+    fn print(&self, _data: &[u8]) -> Result<(), PrintError> {
+        Err(PrintError::Connect(format!("Printer \"{}\" tidak dikenali di perangkat ini", self.0)))
+    }
+    fn id(&self) -> String {
+        self.0.clone()
+    }
+    fn kind(&self) -> PrinterKind {
+        PrinterKind::Usb
+    }
 }
 
 /// Ambil "COM9" dari "COM9 (Standard ...)". Harus `COM` + angka, supaya printer Windows
@@ -108,6 +139,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(windows)]
     fn resolves_like_java() {
         assert_eq!(resolve("").kind(), PrinterKind::Virtual);
         assert_eq!(resolve(VIRTUAL_NAME).kind(), PrinterKind::Virtual);

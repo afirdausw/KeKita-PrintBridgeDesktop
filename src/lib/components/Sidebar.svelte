@@ -7,7 +7,8 @@
   export const NAV: NavItem[] = [
     { id: "dashboard", label: "Dashboard", icon: "dashboard" },
     { id: "printer", label: "Printer", icon: "printer" },
-    { id: "print", label: "Cetak Teks", icon: "receipt" },
+    { id: "receipt", label: "Struk & Antrean", icon: "receipt" },
+    { id: "print", label: "Cetak Teks", icon: "text" },
     { id: "server", label: "Server", icon: "server" },
     { id: "logs", label: "Log", icon: "logs" },
     { id: "help", label: "Bantuan", icon: "help", bottom: true },
@@ -18,8 +19,6 @@
   import { app } from "$lib/app.svelte";
   import Icon from "./Icon.svelte";
   import StatusDot from "./StatusDot.svelte";
-
-  app.viewOrder = NAV.map((n) => n.id);
 
   const buttons: Record<string, HTMLButtonElement> = {};
   let navHeight = $state(0);

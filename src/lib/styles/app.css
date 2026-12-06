@@ -74,6 +74,28 @@ h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
   color: var(--faint); font-weight: 600; margin-bottom: 12px;
 }
 
+/* Judul kartu dengan kontrol di kanan (badge, switch, tombol). */
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.card-head h3 { margin: 0; }
+/* Paragraf penjelasan di dalam kartu. */
+.intro { color: var(--muted); font-size: 12.5px; margin-bottom: 12px; }
+.intro code, code.inline {
+  font: 12px var(--mono); color: var(--text); background: var(--bg); padding: 1px 5px; border-radius: 5px;
+}
+/* Kotak peringatan kuning (mis. token belum diisi, izin Android kurang). */
+.warn {
+  padding: 10px 12px; border-radius: 9px; font-size: 12.5px;
+  background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(251, 191, 36, 0.3);
+}
+/* Baris pengaturan: teks di kiri, switch di kanan. */
+.tg {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 0; border-bottom: 1px solid var(--line);
+}
+.tg:last-child { border: 0; padding-bottom: 0; }
+.tg b { display: block; font-weight: 600; }
+.tg small { color: var(--muted); }
+
 /* Muncul berurutan saat halaman dibuka. Pakai style="--i:n" */
 .rise {
   animation: rise var(--dur-slow) var(--ease-out) both;
@@ -141,6 +163,22 @@ pre {
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 2px solid var(--win); }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- layar HP/tablet ---------- */
+@media (max-width: 760px) {
+  h1 { font-size: 20px; }
+  .sub { margin-bottom: 16px; }
+  .g2 { grid-template-columns: minmax(0, 1fr); }
+  .g3 { gap: 10px; }
+  .card { padding: 15px; }
+  /* Tombol turun ke bawah judul: beri jarak ke konten di bawahnya (daftar printer, filter log). */
+  .toolbar { flex-wrap: wrap; row-gap: 0; margin-bottom: 16px; }
+  .toolbar .sub { margin-bottom: 12px; }
+  /* Target sentuh minimal ~40px */
+  .btn { padding: 10px 15px; }
+  .btn.sm { padding: 8px 12px; }
+  .inp { padding: 10px 12px; font-size: 15px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }

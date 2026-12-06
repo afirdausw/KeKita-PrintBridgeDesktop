@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { slide } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
   import { app } from "$lib/app.svelte";
   import Switch from "$lib/components/Switch.svelte";
   import ServiceAlert from "$lib/components/ServiceAlert.svelte";
@@ -8,6 +10,7 @@
     { m: "GET", path: "/status", desc: "Status layanan" },
     { m: "GET", path: "/printers", desc: "Daftar printer" },
     { m: "POST", path: "/print", desc: "Cetak data" },
+    { m: "POST", path: "/receipt", desc: "Struk dari JSON transaksi" },
     { m: "POST", path: "/test", desc: "Test print" },
     { m: "POST", path: "/openDrawer", desc: "Buka laci kasir" },
   ];
@@ -29,8 +32,28 @@
       {app.running ? "Hentikan Layanan" : "Jalankan Layanan"}
     </button>
     <div class="tgs">
-      <div class="tg"><div><b>Jalankan saat Windows login</b><small>Autostart</small></div><Switch label="Autostart" bind:checked={app.server.autoStart} /></div>
-      <div class="tg"><div><b>Tutup ke System Tray</b><small>Aplikasi tetap berjalan</small></div><Switch label="Tutup ke tray" bind:checked={app.server.closeToTray} /></div>
+      <!-- Autostart dan tray hanya ada di Windows. -->
+      {#if app.platform !== "android"}
+        <div class="tg"><div><b>Jalankan saat Windows login</b><small>Autostart</small></div><Switch label="Autostart" bind:checked={app.server.autoStart} /></div>
+        <div class="tg"><div><b>Tutup ke System Tray</b><small>Aplikasi tetap berjalan</small></div><Switch label="Tutup ke tray" bind:checked={app.server.closeToTray} /></div>
+      {:else}
+        <div class="tg">
+          <div><b>Jalankan saat perangkat menyala</b><small>Siap menerima cetakan tanpa dibuka manual</small></div>
+          <Switch label="Jalankan saat perangkat menyala" bind:checked={app.server.autoStart} />
+        </div>
+        {#if app.server.autoStart && (app.androidAutostart.overlayNeeded || app.androidAutostart.xiaomi)}
+          <div class="warn perms" transition:slide={{ duration: 240, easing: cubicOut }}>
+            {#if app.androidAutostart.overlayNeeded}
+              <p>Izinkan <b>Tampil di atas aplikasi lain</b>, supaya Android mengizinkan PrintBridge membuka diri saat perangkat menyala.</p>
+              <button class="btn sm" onclick={() => app.openAndroidSettings("overlay")}>Buka izin</button>
+            {/if}
+            {#if app.androidAutostart.xiaomi}
+              <p>Perangkat Xiaomi: nyalakan <b>Autostart</b> untuk PrintBridge di aplikasi Keamanan.</p>
+              <button class="btn sm" onclick={() => app.openAndroidSettings("autostart")}>Buka pengaturan Autostart</button>
+            {/if}
+          </div>
+        {/if}
+      {/if}
       <div class="tg"><div><b>Hanya localhost</b><small>Tidak terbuka ke jaringan (127.0.0.1)</small></div><Switch label="Hanya localhost" bind:checked={app.server.localhostOnly} /></div>
     </div>
   </div>
@@ -50,13 +73,8 @@
 
 <style>
   .tgs { margin-top: 16px; }
-  .tg {
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 12px 0; border-bottom: 1px solid var(--line);
-  }
-  .tg:last-child { border: 0; padding-bottom: 0; }
-  .tg b { display: block; font-weight: 600; }
-  .tg small { color: var(--muted); }
+  .perms { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 4px 0 8px; }
+  .perms p + .btn { margin-bottom: 4px; }
 
   .ep { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
   .ep:last-child { border: 0; }

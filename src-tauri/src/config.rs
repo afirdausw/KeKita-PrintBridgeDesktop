@@ -6,13 +6,66 @@ use std::path::{Path, PathBuf};
 
 pub const CONFIG_FILE: &str = "application.json";
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Config {
     pub application: AppInfo,
     pub api: ApiConfig,
     pub printer: PrinterConfig,
     pub ui: UiConfig,
+    pub receipt: ReceiptConfig,
+    pub queue: QueueConfig,
+    pub net_printer: NetPrinterConfig,
+    /// Android: pengaturan aplikasi PrintBridge lama (Java) sudah dipindahkan.
+    pub legacy_migrated: bool,
+}
+
+/// Struk dari data transaksi (bill / recap / order).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ReceiptConfig {
+    /// Nama klien hasil aktivasi kode akses (kosong = belum aktivasi).
+    pub client: String,
+    /// 1, 2, atau 3.
+    pub template: u8,
+    /// "indonesia" atau "english".
+    pub language: String,
+    /// Tanda "#" di depan nomor invoice.
+    pub hash_invoice: bool,
+    /// Nomor invoice dicetak sebagai kode acak (MD5, 13 karakter).
+    pub randomize_invoice: bool,
+    pub header_text: String,
+    pub footer_text: String,
+}
+
+/// Printer Wi-Fi: perangkat ini menerima cetakan "raw" di port TCP (standar printer LAN, 9100)
+/// dari perangkat lain di jaringan yang sama, lalu meneruskannya ke printernya sendiri.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct NetPrinterConfig {
+    pub enabled: bool,
+    pub port: u16,
+    /// Printer atau peran tujuan. Kosong = printer aktif.
+    pub printer: String,
+}
+
+impl Default for NetPrinterConfig {
+    fn default() -> Self {
+        Self { enabled: false, port: 9100, printer: String::new() }
+    }
+}
+
+/// Mode Antrean: ambil job cetak dari server aplikasi web (`print_queue`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct QueueConfig {
+    pub enabled: bool,
+    /// URL dasar API, mis. `https://pos.toko.id/api/`. Endpoint: `print_queue` dan `print_queue_update`.
+    pub url: String,
+    /// Jeda antar pengecekan (detik).
+    pub interval_secs: u64,
+    /// Printer atau peran untuk job antrean. Kosong = printer aktif.
+    pub printer: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -71,14 +124,23 @@ pub struct UiConfig {
     pub close_to_tray: bool,
 }
 
-impl Default for Config {
+impl Default for ReceiptConfig {
     fn default() -> Self {
         Self {
-            application: AppInfo::default(),
-            api: ApiConfig::default(),
-            printer: PrinterConfig::default(),
-            ui: UiConfig::default(),
+            client: String::new(),
+            template: 1,
+            language: "indonesia".into(),
+            hash_invoice: true,
+            randomize_invoice: false,
+            header_text: String::new(),
+            footer_text: "Terima kasih".into(),
         }
+    }
+}
+
+impl Default for QueueConfig {
+    fn default() -> Self {
+        Self { enabled: false, url: String::new(), interval_secs: 3, printer: String::new() }
     }
 }
 
@@ -116,8 +178,21 @@ impl Default for UiConfig {
     }
 }
 
-/// Folder tempat exe berada. Semua file (config, logo, log) relatif ke sini (mode portable).
+/// Folder data yang diatur saat start (Android: folder data aplikasi).
+static BASE_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Atur folder data. Harus dipanggil sebelum `load()`; panggilan berikutnya diabaikan.
+#[cfg_attr(desktop, allow(dead_code))]
+pub fn set_base_dir(dir: PathBuf) {
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = BASE_DIR.set(dir);
+}
+
+/// Folder semua file (config, logo, log). Desktop: folder tempat exe berada (mode portable).
 pub fn base_dir() -> PathBuf {
+    if let Some(dir) = BASE_DIR.get() {
+        return dir.clone();
+    }
     std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf))
@@ -148,6 +223,8 @@ pub fn load() -> (Config, Option<String>) {
     if config.printer.paper_size != 58 {
         config.printer.paper_size = 80;
     }
+    config.receipt.template = config.receipt.template.clamp(1, 3);
+    config.queue.interval_secs = config.queue.interval_secs.clamp(1, 60);
     (config, warning)
 }
 

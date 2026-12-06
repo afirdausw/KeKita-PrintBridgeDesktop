@@ -113,6 +113,7 @@ impl AppState {
     /// Kabarkan status layanan ke UI dan tray.
     pub fn emit_service(&self) {
         let status = self.service_status();
+        #[cfg(desktop)]
         crate::tray::sync(&self.app, status.running, status.error.as_deref());
         let _ = self.app.emit("service", status);
     }

@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { fly } from "svelte/transition";
-  import { flip } from "svelte/animate";
+  import { fly, slide } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
-  import { app } from "$lib/app.svelte";
-  import type { PaperSize, PrinterType } from "$lib/types";
+  import { app, splitPrinterName } from "$lib/app.svelte";
+  import type { PaperSize, PrinterInfo, PrinterType } from "$lib/types";
   import Icon from "$lib/components/Icon.svelte";
   import Switch from "$lib/components/Switch.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
   import LogoCard from "$lib/components/LogoCard.svelte";
   import RolesCard from "$lib/components/RolesCard.svelte";
+  import NetPrinterCard from "$lib/components/NetPrinterCard.svelte";
 
   const TYPE_LABEL: Record<PrinterType, string> = { virtual: "Virtual", bluetooth: "Bluetooth", serial: "Serial", usb: "USB", lan: "LAN" };
   const PAPER: { value: PaperSize; label: string }[] = [
@@ -21,7 +21,42 @@
     e.preventDefault();
     if (app.addLanPrinter(lan)) lan = "";
   }
+
+  // Perangkat yang jelas bukan printer (headset, ponsel, ...) dikumpulkan di grup yang bisa dibuka.
+  const main = $derived(app.printers.filter((p) => !p.other));
+  const others = $derived(app.printers.filter((p) => p.other));
+  let showOthers = $state(false);
+  const othersOpen = $derived(showOthers || others.some((p) => p.name === app.activePrinter));
 </script>
+
+{#snippet row(p: PrinterInfo, i: number)}
+  {@const manual = app.isManualLan(p.name)}
+  {@const n = splitPrinterName(p.name)}
+  <div
+    class="prow"
+    style="--i:{i}"
+    in:fly={{ y: 14, duration: 360, easing: cubicOut }}
+    out:fly={{ x: -24, duration: 220, easing: cubicOut }}
+  >
+    <button class="printer" class:sel={p.name === app.activePrinter} onclick={() => app.selectPrinter(p.name)}>
+      <span class="ic"><Icon name={p.type} /></span>
+      <span class="info">
+        <span class="nm">{n.title}</span>
+        <span class="ds">
+          {#if n.sub && p.type !== "virtual"}<span class="addr">{n.sub}</span><span class="dot">·</span>{/if}{p.detail}
+        </span>
+      </span>
+      <span class="badge b-{p.type}">{TYPE_LABEL[p.type]}</span>
+      {#if manual}<span class="rm-slot"></span>{/if}
+      <span class="radio"></span>
+    </button>
+    {#if manual}
+      <button class="rm" title="Hapus printer LAN" aria-label="Hapus {p.name}" onclick={() => app.removeLanPrinter(p.name)}>
+        <Icon name="trash" size={15} />
+      </button>
+    {/if}
+  </div>
+{/snippet}
 
 <div class="toolbar rise">
   <div><h1>Printer</h1><p class="sub">Pilih printer aktif dan atur pengaturan cetak.</p></div>
@@ -35,36 +70,27 @@
   <div class="card rise" style="--i:1">
     <h3>Printer terdeteksi</h3>
     <div class="plist" class:scanning={app.scanning}>
-      {#each app.printers as p, i (p.name)}
-        {@const manual = app.isManualLan(p.name)}
-        <div
-          class="prow"
-          style="--i:{i}"
-          animate:flip={{ duration: 320, easing: cubicOut }}
-          in:fly={{ y: 14, duration: 360, easing: cubicOut }}
-          out:fly={{ x: -24, duration: 220, easing: cubicOut }}
-        >
-          <button class="printer" class:sel={p.name === app.activePrinter} onclick={() => app.selectPrinter(p.name)}>
-            <span class="ic"><Icon name={p.type} /></span>
-            <span class="info"><span class="nm">{p.name}</span><span class="ds">{p.detail}</span></span>
-            <span class="badge b-{p.type}">{TYPE_LABEL[p.type]}</span>
-            {#if manual}<span class="rm-slot"></span>{/if}
-            <span class="radio"></span>
-          </button>
-          {#if manual}
-            <button class="rm" title="Hapus printer LAN" aria-label="Hapus {p.name}" onclick={() => app.removeLanPrinter(p.name)}>
-              <Icon name="trash" size={15} />
-            </button>
-          {/if}
-        </div>
-      {/each}
+      {#each main as p, i (p.name)}{@render row(p, i)}{/each}
     </div>
+    {#if others.length}
+      <button class="more" aria-expanded={othersOpen} onclick={() => (showOthers = !showOthers)}>
+        <span class="chev" class:open={othersOpen}>›</span>
+        Perangkat Bluetooth lain <span class="count">{others.length}</span>
+        <small>headset, ponsel, dll.</small>
+      </button>
+      {#if othersOpen}
+        <div class="plist" transition:slide={{ duration: 260, easing: cubicOut }}>
+          {#each others as p, i (p.name)}{@render row(p, i)}{/each}
+        </div>
+      {/if}
+    {/if}
     <form class="row mt" onsubmit={addLan}>
       <input class="inp" bind:value={lan} placeholder="Tambah printer LAN, mis. 192.168.1.200:9100" />
       <button class="btn" type="submit"><Icon name="plus" />Tambah</button>
     </form>
   </div>
   <RolesCard index={2} />
+  <NetPrinterCard index={3} />
   </div>
 
   <div class="aside">
@@ -108,9 +134,30 @@
     background: var(--bg); color: var(--muted); transition: color var(--dur) var(--ease-out);
   }
   .sel .ic { color: var(--accent); }
-  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .nm { font-weight: 600; overflow-wrap: anywhere; }
   .ds { font-size: 12px; color: var(--muted); }
+  .addr { font: 11.5px var(--mono); color: var(--text); opacity: 0.75; }
+  .dot { margin: 0 6px; color: var(--faint); }
+
+  /* Grup "Perangkat Bluetooth lain" */
+  .more {
+    display: flex; align-items: center; gap: 8px; width: 100%; margin: 12px 0 8px; padding: 6px 2px;
+    border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 600; text-align: left;
+  }
+  .more small { margin-left: auto; color: var(--faint); font-weight: 400; font-size: 12px; }
+  .more .count { background: var(--card2); border-radius: 99px; padding: 0 8px; font-size: 11px; }
+  .chev { display: inline-block; font-size: 16px; line-height: 1; transition: transform var(--dur) var(--ease-spring); }
+  .chev.open { transform: rotate(90deg); }
+
+  /* Layar HP: baris ringkas, nama satu baris, jenis cukup dari ikon + keterangan (tanpa badge). */
+  @media (max-width: 760px) {
+    .printer { gap: 12px; padding: 11px 12px; }
+    .ic { width: 34px; height: 34px; border-radius: 9px; }
+    .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge { display: none; }
+    .rm { right: 40px; opacity: 1; }
+  }
 
   .radio {
     width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center;
@@ -147,12 +194,5 @@
   .spin :global(svg) { animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .tg {
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 12px 0; border-bottom: 1px solid var(--line);
-  }
   .tg:first-of-type { padding-top: 0; }
-  .tg:last-child { border: 0; padding-bottom: 0; }
-  .tg b { display: block; font-weight: 600; }
-  .tg small { color: var(--muted); }
 </style>
