@@ -54,6 +54,19 @@ pub fn set_autostart(enabled: bool) -> Result<AutostartStatus, String> {
     plugin()?.run_mobile_plugin("setAutostart", AutostartArgs { enabled }).map_err(|e| e.to_string())
 }
 
+#[derive(Serialize)]
+struct InstallApkArgs<'a> {
+    path: &'a str,
+}
+
+/// Buka layar pemasangan Android untuk APK pembaruan yang sudah diverifikasi (lihat updater.rs).
+pub fn install_apk(path: &str) -> Result<(), String> {
+    plugin()?
+        .run_mobile_plugin::<serde_json::Value>("installApk", InstallApkArgs { path })
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /// Jalankan perintah plugin tanpa argumen dan tanpa hasil (buka pengaturan, pindah ke latar).
 pub fn run(command: &str) -> Result<(), String> {
     plugin()?.run_mobile_plugin::<serde_json::Value>(command, ()).map(|_| ()).map_err(|e| e.to_string())

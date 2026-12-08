@@ -8,6 +8,7 @@
   import StatusDot from "$lib/components/StatusDot.svelte";
   import CopyButton from "$lib/components/CopyButton.svelte";
   import ServiceAlert from "$lib/components/ServiceAlert.svelte";
+  import UpdateBanner from "$lib/components/UpdateBanner.svelte";
 
   // Angka "berhitung" naik saat halaman dibuka dan saat nilainya berubah.
   const jobs = new Tween(0, { duration: 900, easing: cubicOut });
@@ -27,6 +28,7 @@
 <p class="sub rise">Ringkasan layanan dan printer aktif.</p>
 
 <ServiceAlert />
+<UpdateBanner />
 
 <div class="card hero rise" class:off={!app.running} style="--i:1">
   <div>

@@ -78,6 +78,17 @@ export interface LogEntry {
 
 export type PaperSize = 58 | 80;
 
+/** Versi baru di GitHub Releases (desktop). */
+export interface UpdateInfo {
+  version: string;
+  currentVersion: string;
+  notes: string | null;
+  date: string | null;
+}
+
+/** idle = belum/sudah dicek, checking, downloading (ada progres), installing (aplikasi akan ditutup). */
+export type UpdatePhase = "idle" | "checking" | "downloading" | "installing";
+
 /** Peran printer: request dengan printer = nama peran dikirim ke printer ini (dan cadangannya). */
 export interface PrinterRole {
   name: string;

@@ -53,7 +53,7 @@ pub struct Settings {
 #[tauri::command]
 pub fn get_snapshot(app: AppHandle, state: St) -> Snapshot {
     Snapshot {
-        version: env!("CARGO_PKG_VERSION").into(),
+        version: app.package_info().version.to_string(),
         running: state.is_running(),
         api_url: state.api_url(),
         service_error: state.service_status().error,
@@ -330,6 +330,24 @@ pub fn open_logs_folder() -> Result<(), String> {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     std::process::Command::new("explorer").arg(&dir).spawn().map_err(|e| format!("Gagal membuka folder log: {e}"))?;
     Ok(())
+}
+
+/// Cek versi terbaru di GitHub Releases (tombol "Cek pembaruan"). None = sudah terbaru.
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> Result<Option<crate::updater::UpdateInfo>, String> {
+    crate::updater::check(&app).await
+}
+
+/// Pembaruan yang sudah ditemukan pengecekan otomatis (tanpa menghubungi GitHub lagi).
+#[tauri::command]
+pub fn get_update_status() -> Option<crate::updater::UpdateInfo> {
+    crate::updater::available()
+}
+
+/// Unduh dan pasang pembaruan. Di Windows aplikasi ditutup installer lalu dibuka lagi otomatis.
+#[tauri::command]
+pub async fn install_update(app: AppHandle, state: St<'_>) -> Result<(), String> {
+    crate::updater::install(app, state.inner().clone()).await
 }
 
 /// Hentikan layanan lalu tutup aplikasi (tombol power di sidebar, setelah konfirmasi di UI).

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app } from "$lib/app.svelte";
+  import { app, isTauri } from "$lib/app.svelte";
   import CopyButton from "$lib/components/CopyButton.svelte";
   import Icon from "$lib/components/Icon.svelte";
 
@@ -45,10 +45,21 @@
   <h3>Tentang</h3>
   <div class="app">
     <div class="mark"><Icon name="printer" size={22} /></div>
-    <div>
+    <div class="app-info">
       <b>PrintBridge</b> <span class="badge">v{app.version}</span>
       <p>Jembatan cetak ESC/POS untuk aplikasi web: Bluetooth, USB, dan LAN.</p>
     </div>
+    {#if isTauri}
+      {#if app.update}
+        <button class="btn sm pri" disabled={app.updatePhase !== "idle"} onclick={() => app.installUpdate()}>
+          <Icon name="download" size={14} />Perbarui ke {app.update.version}
+        </button>
+      {:else}
+        <button class="btn sm" class:spin={app.updatePhase === "checking"} disabled={app.updatePhase !== "idle"} onclick={() => app.checkUpdate()}>
+          <Icon name="refresh" size={14} />{app.updatePhase === "checking" ? "Memeriksa…" : "Cek pembaruan"}
+        </button>
+      {/if}
+    {/if}
   </div>
 
   <div class="author">
@@ -77,6 +88,9 @@
   }
   .about .app b { font-size: 15px; }
   .about .app p { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .about .app-info { flex: 1; min-width: 0; }
+  .spin :global(svg) { animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   .author {
     display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px;

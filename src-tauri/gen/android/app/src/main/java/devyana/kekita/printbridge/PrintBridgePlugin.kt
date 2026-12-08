@@ -22,6 +22,8 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import androidx.core.content.FileProvider
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.util.UUID
@@ -30,6 +32,11 @@ import java.util.concurrent.Executors
 @InvokeArg
 class AutostartArgs {
     var enabled: Boolean = true
+}
+
+@InvokeArg
+class InstallApkArgs {
+    lateinit var path: String // APK di folder cache aplikasi, tanda tangannya sudah dicek Rust
 }
 
 @InvokeArg
@@ -174,6 +181,37 @@ class PrintBridgePlugin(private val activity: Activity) : Plugin(activity) {
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}")),
         )
         invoke.resolve()
+    }
+
+    // ===== Pembaruan dari dalam aplikasi (lihat updater.rs) =====
+
+    /**
+     * Buka layar pemasangan Android untuk APK pembaruan. Android sendiri juga menolak APK yang
+     * ditandatangani keystore lain, jadi hanya APK PrintBridge resmi yang bisa memperbarui aplikasi ini.
+     * Kalau izin "Instal aplikasi tidak dikenal" belum diberikan, buka pengaturannya dan reject "permission".
+     */
+    @Command
+    fun installApk(invoke: Invoke) {
+        val args = invoke.parseArgs(InstallApkArgs::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
+            openFirst(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")))
+            invoke.reject(
+                "Izinkan \"Instal aplikasi tidak dikenal\" untuk PrintBridge di layar yang terbuka, lalu tekan Perbarui lagi.",
+                "permission"
+            )
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", File(args.path))
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.startActivity(intent)
+            invoke.resolve()
+        } catch (e: Exception) {
+            Log.e(tag, "Gagal membuka pemasang APK", e)
+            invoke.reject("Gagal membuka layar pemasangan: ${e.message}", "install")
+        }
     }
 
     private fun openFirst(vararg intents: Intent) {

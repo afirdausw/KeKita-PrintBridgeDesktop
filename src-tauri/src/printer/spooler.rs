@@ -2,6 +2,7 @@
 //! Data dikirim dengan datatype RAW supaya byte ESC/POS tidak diubah driver.
 
 use super::{PrintError, Printer, PrinterKind};
+use crate::win::{from_wide, wide};
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Graphics::Printing::{
     ClosePrinter, DOC_INFO_1W, EndDocPrinter, EndPagePrinter, EnumPrintersW, GetDefaultPrinterW, OpenPrinterW,
@@ -17,21 +18,6 @@ impl SpoolerPrinter {
     pub fn new(name: String) -> Self {
         Self { name }
     }
-}
-
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
-}
-
-unsafe fn from_wide(ptr: *const u16) -> String {
-    if ptr.is_null() {
-        return String::new();
-    }
-    let mut len = 0;
-    while unsafe { *ptr.add(len) } != 0 {
-        len += 1;
-    }
-    String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(ptr, len) })
 }
 
 impl Printer for SpoolerPrinter {

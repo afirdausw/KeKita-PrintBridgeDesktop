@@ -31,6 +31,10 @@ UI hanyalah antarmuka: semua fitur juga bisa dipakai lewat REST API.
 │  └─ src/
 │     ├─ lib.rs                Bootstrap: plugin, tutup-ke-tray, daftar command
 │     ├─ tray.rs               Ikon & menu tray (Buka, Jalankan/Hentikan layanan, Keluar)
+│     ├─ updater.rs            Pembaruan otomatis dari GitHub Releases (Windows: plugin updater + --update;
+│     │                        Android: unduh APK, cek tanda tangan, layar pemasangan)
+│     ├─ webview2.rs           Cek WebView2 sebelum jendela dibuat (Windows)
+│     ├─ win.rs                Helper string UTF-16 untuk Win32 API
 │     ├─ config.rs             application.json (format sama dengan v1)
 │     ├─ state.rs              State bersama: config, log, statistik, kunci antrean per printer
 │     ├─ server.rs             REST API + CORS + token API
@@ -83,7 +87,11 @@ UI hanyalah antarmuka: semua fitur juga bisa dipakai lewat REST API.
 ## Command UI → backend
 
 `get_snapshot`, `list_printers`, `update_settings`, `set_autostart`, `start_service`, `stop_service`,
-`test_print`, `print_text`, `clear_logs`, `export_logs`, `open_logs_folder`, `get_logo`, `upload_logo`, `delete_logo`.
+`test_print`, `print_text`, `clear_logs`, `export_logs`, `open_logs_folder`, `get_logo`, `upload_logo`, `delete_logo`,
+`check_update`, `get_update_status`, `install_update`, dan command fitur v2.0.2 (struk, antrean, aktivasi, Android).
+
+Event pembaruan (desktop): `update-available` (`{ version, currentVersion, notes, date }`) dan `update-progress`
+(`{ downloaded, total }`).
 
 Pengaturan disimpan otomatis: UI memanggil `update_settings` sekitar 0,45 detik setelah ada perubahan.
 Kalau port atau opsi "Hanya localhost" berubah saat server berjalan, server dijalankan ulang.
@@ -127,7 +135,10 @@ Contoh `application.json`:
 - **Single instance:** membuka exe lagi hanya memunculkan jendela yang sudah ada (`tauri-plugin-single-instance`).
 - **Autostart:** saat login Windows, app dijalankan dengan `--minimized`, langsung ke tray (`tauri-plugin-autostart`).
 - **Tutup jendela:** masuk ke tray (bisa dimatikan di halaman Server). Server tetap berjalan.
-- **Keluar:** lewat menu tray **Keluar**; server dihentikan dengan rapi.
+- **Keluar:** lewat menu tray **Keluar** atau tombol power di sidebar; server dihentikan dengan rapi.
+- **WebView2:** dicek di `main()` sebelum Tauri berjalan. Kalau tidak ada, muncul `MessageBox` lalu app berhenti.
+- **Pembaruan:** dicek di latar belakang (20 detik setelah start, lalu tiap 6 jam). Pasang hanya atas permintaan
+  (tombol Perbarui atau `--update`). Installer NSIS berjalan pasif lalu membuka app lagi (lihat [release.md](release.md)).
 
 ## Ukuran exe
 

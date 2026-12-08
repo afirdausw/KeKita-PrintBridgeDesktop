@@ -16,6 +16,11 @@ mod service;
 mod state;
 #[cfg(desktop)]
 mod tray;
+mod updater;
+#[cfg(all(desktop, windows))]
+mod webview2;
+#[cfg(windows)]
+mod win;
 
 use logger::LogStatus;
 use state::AppState;
@@ -48,11 +53,27 @@ pub(crate) fn quit(app: &AppHandle) {
 #[cfg(desktop)]
 fn desktop_plugins(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // `PrintBridge.exe --update` saat aplikasi sudah berjalan: instance ini yang memperbarui diri.
+            if args.iter().any(|a| a == updater::UPDATE_ARG) {
+                if let Some(state) = app.try_state::<Arc<AppState>>() {
+                    updater::install_from_command_line(app.clone(), state.inner().clone());
+                }
+            } else {
+                show_main(app);
+            }
+        }))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![MINIMIZED_ARG]),
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+}
+
+/// Cek WebView2 sebelum Tauri membuat jendela (lihat webview2.rs). False = aplikasi harus berhenti.
+#[cfg(all(desktop, windows))]
+pub fn webview2_ready() -> bool {
+    webview2::ensure_installed()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -71,7 +92,9 @@ pub fn run() {
                 config::set_base_dir(dir);
             }
 
-            let (cfg, warning) = config::load();
+            let (mut cfg, warning) = config::load();
+            // Satu sumber versi: tauri.conf.json (yang juga dipakai updater & installer), bukan Cargo.toml.
+            cfg.application.version = app.package_info().version.to_string();
             let state = Arc::new(AppState::new(app.handle().clone(), cfg));
             state.log("—", LogStatus::Info, "Aplikasi dimulai");
             logger::cleanup_old_files(logger::KEEP_DAYS);
@@ -86,9 +109,12 @@ pub fn run() {
                 if !std::env::args().any(|a| a == MINIMIZED_ARG) {
                     show_main(app.handle());
                 }
+                updater::start_background_checks(app.handle().clone(), state.clone());
             }
             #[cfg(target_os = "android")]
             android::migrate_legacy(state.clone());
+            #[cfg(target_os = "android")]
+            updater::start_background_checks(app.handle().clone(), state.clone());
             queue::start(state.clone());
             netprinter::start(state.clone());
             tauri::async_runtime::spawn(async move {
@@ -123,6 +149,9 @@ pub fn run() {
             commands::open_logs_folder,
             commands::quit_app,
             commands::open_link,
+            commands::check_update,
+            commands::get_update_status,
+            commands::install_update,
             commands::get_logo,
             commands::upload_logo,
             commands::delete_logo,

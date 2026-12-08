@@ -4,7 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
-  AndroidAutostart, LogEntry, NetPrinterOptions, NetPrinterStatus, LogStatus, PaperSize, Platform, PrintExtras, PrintOptions, PrinterInfo, PrinterRole, QueueOptions, QueueStatus,
+  AndroidAutostart, LogEntry, NetPrinterOptions, NetPrinterStatus, LogStatus, PaperSize, Platform, PrintExtras, PrintOptions, PrinterInfo, PrinterRole, QueueOptions, QueueStatus, UpdateInfo, UpdatePhase,
   ReceiptKind, ReceiptOptions, ServerOptions, Snapshot, Stats, ViewId,
 } from "./types";
 import type { IconName } from "./components/Icon.svelte";
@@ -112,6 +112,11 @@ class AppState {
   logoBusy = $state(false);
 
   platform = $state<Platform>("desktop");
+  /** Versi baru yang tersedia (null = tidak ada / belum dicek). */
+  update = $state<UpdateInfo | null>(null);
+  updatePhase = $state<UpdatePhase>("idle");
+  /** Progres unduhan pembaruan, 0–1 (null kalau ukuran total tidak diketahui). */
+  updateProgress = $state<number | null>(null);
   /** Menu "Lainnya" di tab bawah (mobile) sedang terbuka. */
   moreOpen = $state(false);
   /** Android: izin yang dibutuhkan supaya bisa jalan otomatis saat perangkat menyala. */
@@ -190,8 +195,14 @@ class AppState {
         listen<string>("virtual-print", (e) => (this.preview = e.payload)),
         listen<QueueStatus>("queue", (e) => (this.queueStatus = e.payload)),
         listen<NetPrinterStatus>("netprinter", (e) => (this.netPrinterStatus = e.payload)),
+        listen<UpdateInfo>("update-available", (e) => (this.update = e.payload)),
+        listen<{ downloaded: number; total: number | null }>("update-progress", (e) => {
+          const { downloaded, total } = e.payload;
+          this.updateProgress = total ? Math.min(1, downloaded / total) : null;
+        }),
       ]);
       this.logo = await invoke<string | null>("get_logo");
+      this.update = await invoke<UpdateInfo | null>("get_update_status");
       await this.rescan(false);
       this.persistChanges();
     } catch (e) {
@@ -498,6 +509,54 @@ class AppState {
   }
 
   /** Tombol power di sidebar: hentikan layanan dan tutup aplikasi setelah dikonfirmasi. */
+  // ---------- pembaruan (desktop) ----------
+
+  /** Cek manual dari tombol "Cek pembaruan". */
+  async checkUpdate() {
+    if (this.updatePhase !== "idle") return;
+    if (!isTauri) return this.toast("Mode demo: pembaruan hanya bisa dicek di aplikasi", "info");
+    this.updatePhase = "checking";
+    try {
+      this.update = await invoke<UpdateInfo | null>("check_update");
+      if (!this.update) this.toast(`PrintBridge sudah versi terbaru (${this.version})`);
+    } catch (e) {
+      this.toast(errText(e), "err");
+    } finally {
+      this.updatePhase = "idle";
+    }
+  }
+
+  /** Pasang pembaruan setelah dikonfirmasi. Aplikasi ditutup installer lalu dibuka lagi otomatis. */
+  async installUpdate() {
+    if (!this.update || this.updatePhase !== "idle") return;
+    const android = this.platform === "android";
+    const ok = await this.confirm({
+      title: `Perbarui ke versi ${this.update.version}?`,
+      message: android
+        ? "PrintBridge akan mengunduh pembaruan lalu membuka layar pemasangan Android: ketuk Perbarui. Pengaturan dan printer tetap aman."
+        : "PrintBridge akan mengunduh pembaruan, menutup sebentar (layanan cetak berhenti beberapa detik), lalu terbuka lagi otomatis. Pengaturan, logo, dan log tetap aman.",
+      confirmLabel: "Perbarui sekarang",
+      icon: "download",
+    });
+    if (!ok) return;
+    this.updatePhase = "downloading";
+    this.updateProgress = 0;
+    try {
+      await invoke("install_update");
+      if (android) {
+        // Layar pemasangan Android sudah terbuka; kalau dibatalkan, tombol Perbarui bisa dipakai lagi.
+        this.updatePhase = "idle";
+        this.updateProgress = null;
+      } else {
+        this.updatePhase = "installing";
+      }
+    } catch (e) {
+      this.updatePhase = "idle";
+      this.updateProgress = null;
+      this.toast(errText(e), "err");
+    }
+  }
+
   async quitApp() {
     const ok = await this.confirm({
       title: "Matikan PrintBridge?",

@@ -3,7 +3,45 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/).
 Riwayat versi 1.x lengkap ada di [docs_old/changelog.md](docs_old/changelog.md).
 
-## [2.0.0] — belum dirilis
+## [2.0.3] — belum dirilis
+
+### Ditambahkan
+
+- **Pembaruan dari dalam aplikasi untuk Android:**
+  - membaca `latest.json` yang sama dengan desktop dan mengunduh APK,
+  - **memeriksa tanda tangannya dengan kunci yang sama**, lalu membuka layar pemasangan Android,
+  - Android juga menolak APK yang ditandatangani keystore lain,
+  - pertama kali, PrintBridge membuka pengaturan izin "Instal aplikasi tidak dikenal".
+- **Pembaruan otomatis (desktop)** dari GitHub Releases:
+  - dicek 20 detik setelah dibuka lalu tiap 6 jam,
+  - banner **"Versi … tersedia"** di Dashboard, dan tombol **Cek pembaruan / Perbarui** di Bantuan → Tentang,
+  - installer diunduh dan **tanda tangannya dicek** (installer palsu ditolak), layanan berhenti beberapa detik,
+    lalu PrintBridge terbuka lagi otomatis,
+  - pengaturan, logo, dan log tetap aman,
+  - `PrintBridge.exe --update` untuk memperbarui tanpa UI (IT / Task Scheduler).
+- **Installer Windows (NSIS):**
+  - dipasang per pengguna tanpa hak admin, dengan shortcut Start Menu dan Desktop,
+  - memasang WebView2 otomatis kalau belum ada.
+- **Cek WebView2 saat exe portable dibuka:** kalau belum terpasang, muncul pesan dengan tawaran membuka halaman
+  unduhan resmi Microsoft, bukan tertutup tanpa pesan.
+- **`build.ps1`** sekarang membuat semua berkas rilis di `dist\release-v<versi>\`:
+  - installer + exe portable Windows,
+  - APK Android,
+  - satu `latest.json` untuk kedua platform.
+
+### Diubah
+
+- **Identifier desktop** diganti dari `id.robotku.printbridge` menjadi `devyana.kekita.printbridge` (sama dengan
+  package Java dan Android). **Publisher** menjadi "Devyana".
+
+- Ukuran exe portable sekitar 5,4 MB (klien HTTP + pemeriksa tanda tangan untuk pembaruan); installer 2,3 MB.
+
+## [2.0.2]
+
+Versi Android, struk dari JSON (`POST /receipt`), Mode Antrean, Printer Wi-Fi, aktivasi kode akses klien, dan anti
+cetak dobel. Rincian per fitur ada di [roadmap.md](roadmap.md).
+
+## [2.0.0]
 
 Dibangun ulang dari nol dengan **Tauri 2 (Rust) + Svelte 5**, menggantikan Java/Swing.
 

@@ -1,8 +1,8 @@
 [package]
 name = "printbridge"
-version = "2.0.2"
+version = "2.0.3"
 description = "PrintBridge - jembatan cetak ESC/POS untuk aplikasi web"
-authors = ["Robotku"]
+authors = ["Devyana"]
 edition = "2024"
 
 [lib]
@@ -30,6 +30,14 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
+tauri-plugin-updater = "2"
+
+# Android: cek tanda tangan APK pembaruan (desktop memakai tauri-plugin-updater yang sudah memeriksanya)
+[target.'cfg(target_os = "android")'.dependencies]
+minisign-verify = "0.2"
+
+[dev-dependencies]
+minisign-verify = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 serialport = { version = "4", default-features = false }
@@ -38,6 +46,8 @@ windows-sys = { version = "0.61", features = [
   "Win32_Graphics_Gdi",
   "Win32_Graphics_Printing",
   "Win32_Devices_DeviceAndDriverInstallation",
+  "Win32_System_Registry",
+  "Win32_UI_WindowsAndMessaging",
 ] }
 
 # Mode dev: info debug secukupnya supaya folder cache build tidak membengkak.

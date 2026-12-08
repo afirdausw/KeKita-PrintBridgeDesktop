@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PrintBridge",
-  "version": "2.0.2",
-  "identifier": "id.robotku.printbridge",
+  "version": "2.0.3",
+  "identifier": "devyana.kekita.printbridge",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -30,13 +30,40 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "displayLanguageSelector": false
+      }
+    },
+    "publisher": "Devyana",
+    "copyright": "© Devyana"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVGNDNEMTNDOTA4NDhFMTEKUldRUmpvU1FQTkZEWCtmUTAwS3VZdXFaeisvZ0tsZGtSd3ZTT29FbmhEZk85YXB2Vk5Pbm5VbC8K",
+      "endpoints": [
+        "https://github.com/afirdausw/KeKita-PrintBridgeDesktop/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
