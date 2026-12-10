@@ -25,6 +25,11 @@
   --warn-soft: rgba(251, 191, 36, 0.14);
   --violet: #a78bfa;
   --violet-soft: rgba(139, 92, 246, 0.15);
+  /* Bayangan berwarna di bawah logo (splash). */
+  --accent-glow: rgba(91, 140, 255, 0.45);
+  /* Kertas struk (pratinjau & splash). */
+  --paper: #fbfaf3;
+  --paper-line: #c2c4c9;
   --r: 12px;
 
   /* Kurva gerak: satu sumber untuk semua transisi */

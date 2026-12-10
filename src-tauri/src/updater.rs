@@ -230,7 +230,7 @@ fn updater_config(app: &AppHandle) -> Result<(String, String), String> {
 
 #[cfg(target_os = "android")]
 fn http() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(300))).build().into()
+    crate::http::agent(Duration::from_secs(300))
 }
 
 /// Versi baru untuk Android (None = sudah terbaru, atau rilis terbaru tidak berisi APK).

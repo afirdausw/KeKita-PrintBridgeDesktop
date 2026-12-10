@@ -7,7 +7,7 @@
 2. **Kompatibel dengan v1.** Endpoint, format respons `{success, message, data}`, dan `application.json` tidak
    boleh berubah secara merusak. Field baru selalu opsional dengan nilai bawaan.
 3. **Ukuran minimal.** Jangan tambah crate/paket npm tanpa alasan kuat. Matikan fitur bawaan
-   (`default-features = false`) dan pilih hanya yang dipakai. Target exe di bawah 5 MB.
+   (`default-features = false`) dan pilih hanya yang dipakai. Batas exe 10 MB (sekarang sekitar 5,3 MB).
 4. **Tidak ada hardcode** untuk hal yang bisa diatur pengguna (port, printer, kertas, logo, dan sebagainya):
    semuanya di `application.json`.
 5. **Satu tanggung jawab per file.** File di atas sekitar 300 baris adalah tanda perlu dipecah.

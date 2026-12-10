@@ -1,6 +1,6 @@
 {
   "name": "printbridge",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "Jembatan cetak ESC/POS untuk aplikasi web (Tauri + Svelte)",
   "type": "module",
   "scripts": {
@@ -14,7 +14,8 @@
   },
   "private": true,
   "dependencies": {
-    "@tauri-apps/api": "^2"
+    "@tauri-apps/api": "^2",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^3.0.10",

@@ -1,6 +1,6 @@
 [package]
 name = "printbridge"
-version = "2.0.3"
+version = "2.0.4"
 description = "PrintBridge - jembatan cetak ESC/POS untuk aplikasi web"
 authors = ["Devyana"]
 edition = "2024"
@@ -30,7 +30,8 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
-tauri-plugin-updater = "2"
+# Tanpa "zip": pembaruan memakai installer NSIS langsung (createUpdaterArtifacts: true), bukan arsip .zip.
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 
 # Android: cek tanda tangan APK pembaruan (desktop memakai tauri-plugin-updater yang sudah memeriksanya)
 [target.'cfg(target_os = "android")'.dependencies]

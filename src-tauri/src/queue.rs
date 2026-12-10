@@ -58,7 +58,7 @@ fn endpoint(base: &str, path: &str) -> String {
 }
 
 pub fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(HTTP_TIMEOUT)).build().into()
+    crate::http::agent(HTTP_TIMEOUT)
 }
 
 /// Isi antrean: array baris, satu objek, atau kosong.

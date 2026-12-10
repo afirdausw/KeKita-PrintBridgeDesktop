@@ -4,6 +4,7 @@ mod android;
 mod commands;
 mod config;
 mod escpos;
+mod http;
 mod logger;
 mod logo;
 mod netprinter;

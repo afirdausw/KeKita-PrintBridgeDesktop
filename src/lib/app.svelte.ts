@@ -85,6 +85,8 @@ class AppState {
   /** Arah perpindahan halaman: 1 = ke menu di bawahnya, -1 = ke atas. */
   navDir = $state(1);
   version = $state("2.0.0");
+  /** Data awal dari backend sudah termuat (splash boleh ditutup). */
+  ready = $state(false);
   running = $state(true);
   /** Alasan server gagal berjalan (mis. port dipakai aplikasi lain). */
   serviceError = $state<string | null>(null);
@@ -169,11 +171,16 @@ class AppState {
     if (typeof window !== "undefined") {
       window.matchMedia("(max-width: 760px)").addEventListener("change", (e) => (this.narrow = e.matches));
     }
-    if (!isTauri) return this.loadDemo();
+    if (!isTauri) {
+      this.loadDemo();
+      this.ready = true;
+      return;
+    }
 
     try {
       const snap = await invoke<Snapshot>("get_snapshot");
       this.applySnapshot(snap);
+      this.ready = true;
       if (this.platform === "android") {
         // Sebelum persistChanges(): nilai autostart awal tidak dianggap perubahan dari pengguna.
         await Promise.all([this.installBackHandler(), this.loadAutostart()]);
@@ -206,6 +213,7 @@ class AppState {
       await this.rescan(false);
       this.persistChanges();
     } catch (e) {
+      this.ready = true;
       this.toast(`Gagal memuat data: ${errText(e)}`, "err");
     }
   }

@@ -1,6 +1,6 @@
 # Roadmap
 
-Urutan berdasarkan dampak ke pengguna kasir. Versi sekarang: **2.0.2** (desktop Windows + Android).
+Urutan berdasarkan dampak ke pengguna kasir. Versi sekarang: **2.0.4** (desktop Windows + Android).
 
 ## Sudah ada di v2.0.x
 
@@ -22,7 +22,7 @@ Urutan berdasarkan dampak ke pengguna kasir. Versi sekarang: **2.0.2** (desktop 
 - [x] **Aktivasi kode akses klien:** nama klien, URL antrean, header/footer, dan logo struk diisi otomatis. *(v2.0.2)*
 - [x] **Anti cetak dobel:** job yang sudah tercetak diingat (`printed-jobs.json`). *(v2.0.2)*
 
-## v2.0.3
+## v2.0.3 (dirilis 2026-12-08)
 
 - [x] **Pembaruan otomatis** dari GitHub Releases (`tauri-plugin-updater`): banner + tombol "Perbarui",
       tanda tangan dicek, `--update` untuk tanpa UI.
@@ -32,18 +32,27 @@ Urutan berdasarkan dampak ke pengguna kasir. Versi sekarang: **2.0.2** (desktop 
 - [x] **Identifier & publisher** disamakan dengan package Java/Android (`devyana.kekita.printbridge`, Devyana).
 - [x] **Uji pembaruan Android** di emulator (Android 15, build `.dev`): banner, unduh + cek tanda tangan, izin
       "Instal aplikasi tidak dikenal", layar pemasangan, data tetap ada.
-- [ ] **Uji pembaruan Android di tablet klien** dengan rilis sungguhan (izin "Tampil di atas aplikasi lain" aktif,
-      supaya terbuka sendiri setelah diperbarui).
-- [ ] **Kunci tanda tangan pembaruan** dibuat & `pubkey` diisi (sekali saja, lihat [release.md](release.md)),
-      lalu rilis v2.0.3 pertama di GitHub Releases.
-- [ ] **Perkecil exe** (5,4 MB): Mode Antrean (`ureq`) dan updater (`reqwest`) masing-masing membawa klien HTTP + TLS;
-      bisa disatukan.
+- [x] **Kunci tanda tangan pembaruan** dibuat & `pubkey` diisi (lihat [release.md](release.md)), lalu v2.0.3 dirilis
+      di GitHub Releases.
+
+## v2.0.4 (dirilis 2026-12-10)
+
+- [x] **Splash saat aplikasi dibuka (khusus Android):** logo beranimasi + struk keluar; splash sistem Android 12+
+      tanpa ikon. Desktop sengaja tanpa splash.
+- [x] **Perkecil exe:** updater tanpa fitur `zip`, 5,43 → 5,32 MB. Batas ukuran dilonggarkan menjadi 10 MB; menyatukan
+      klien HTTP `ureq`/`reqwest` tidak dilanjutkan (hemat kecil, berisiko).
+- [x] **Pratinjau QR asli** di Virtual Printer, Cetak Teks, dan pratinjau struk (dulu penanda teks `[QR: …]`).
+      Barcode masih berupa penanda `[BARCODE: …]`.
+- [ ] **Uji pembaruan otomatis dari rilis sungguhan** (2.0.3 → 2.0.4):
+  - Windows: banner muncul, installer terunduh & tanda tangan lolos, app terbuka lagi dengan versi baru, pengaturan tetap.
+  - Android (MI 5X, Samsung A55, tablet klien): APK terunduh & tanda tangan lolos, izin "Instal aplikasi tidak dikenal",
+    layar pemasangan, data tetap ada; dengan izin "Tampil di atas aplikasi lain" aktif, app terbuka sendiri setelah
+    diperbarui.
 
 ## Berikutnya
 
 - [ ] **Cetak ke banyak printer sekaligus** dalam satu request (mis. `"printer": ["kasir", "dapur"]`).
 - [ ] **Cetak gambar** (Base64/URL); PDF/HTML (render ke raster) belakangan.
-- [ ] **Pratinjau QR asli** di Virtual Printer (sekarang masih penanda teks `[QR: …]`).
 - [ ] **Dokumentasi `docs/receipt-json.md`** untuk kontrak `POST /receipt` (dirujuk kode, file-nya belum ada).
 - [ ] **Changelog v2.0.1–2.0.2** dan halaman `api.md` untuk `/receipt` & Mode Antrean.
 - [ ] **Uji tray & autostart** setelah login ulang Windows di PC kasir.

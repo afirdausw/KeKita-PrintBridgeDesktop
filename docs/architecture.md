@@ -19,7 +19,7 @@ UI hanyalah antarmuka: semua fitur juga bisa dipakai lewat REST API.
 │  └─ lib/
 │     ├─ app.svelte.ts         State UI + pemanggilan backend (invoke/listen)
 │     ├─ types.ts              Tipe data bersama
-│     ├─ motion.ts             Transisi halaman & dialog
+│     ├─ motion.ts             Transisi halaman, dialog & splash
 │     ├─ styles/app.css        Token warna, kurva gerak, gaya dasar
 │     ├─ components/           TitleBar, Sidebar, Switch, Segmented, Receipt, Toasts,
 │     │                        LogoCard, RolesCard, TokenCard, ServiceAlert, ...
@@ -136,6 +136,9 @@ Contoh `application.json`:
 - **Autostart:** saat login Windows, app dijalankan dengan `--minimized`, langsung ke tray (`tauri-plugin-autostart`).
 - **Tutup jendela:** masuk ke tray (bisa dimatikan di halaman Server). Server tetap berjalan.
 - **Keluar:** lewat menu tray **Keluar** atau tombol power di sidebar; server dihentikan dengan rapi.
+- **Splash (khusus Android):** `Splash.svelte` tampil saat halaman dimuat, ditutup setelah animasi selesai dan
+  `app.ready` (snapshot dari backend termuat), paling lama 4 detik. Android dikenali dari user agent karena
+  `app.platform` baru terisi setelah snapshot. Desktop tidak memakai splash (jendela siap di bawah 1 detik).
 - **WebView2:** dicek di `main()` sebelum Tauri berjalan. Kalau tidak ada, muncul `MessageBox` lalu app berhenti.
 - **Pembaruan:** dicek di latar belakang (20 detik setelah start, lalu tiap 6 jam). Pasang hanya atas permintaan
   (tombol Perbarui atau `--update`). Installer NSIS berjalan pasif lalu membuka app lagi (lihat [release.md](release.md)).
@@ -145,3 +148,7 @@ Contoh `application.json`:
 Profil rilis di `src-tauri/Cargo.toml` (`opt-level = "z"`, LTO, `panic = "abort"`, `strip`) dan dependensi
 seminimal mungkin (`axum` tanpa fitur bawaan, `image` hanya PNG/JPG/BMP). UI memakai WebView2 bawaan Windows,
 jadi tidak ada browser yang ikut dibundel.
+
+Batasnya 10 MB. `tauri-plugin-updater` dipakai tanpa fitur `zip` (pembaruan memakai installer NSIS langsung).
+Mode Antrean (`ureq`) dan updater (`reqwest`) masih membawa klien HTTP masing-masing; keduanya sudah berbagi
+rustls + ring. Menyatukannya hanya menghemat sedikit dan mengubah jalur koneksi, jadi sengaja tidak dilakukan.

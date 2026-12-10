@@ -7,5 +7,9 @@
         <item name="android:windowLightStatusBar">false</item>
         <!-- Latar sebelum WebView selesai memuat (tidak berkedip putih). -->
         <item name="android:windowBackground">@color/pb_bar</item>
+        <!-- Android 12+: splash sistem hanya warna latar tanpa ikon; logo beranimasi ditampilkan
+             oleh splash di UI (Splash.svelte), jadi tidak ada dua logo berturut-turut. -->
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/pb_bar</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@android:color/transparent</item>
     </style>
 </resources>

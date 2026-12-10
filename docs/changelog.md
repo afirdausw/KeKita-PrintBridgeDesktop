@@ -3,7 +3,27 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/).
 Riwayat versi 1.x lengkap ada di [docs_old/changelog.md](docs_old/changelog.md).
 
-## [2.0.3] — belum dirilis
+## [2.0.4] — 2026-12-10
+
+### Ditambahkan
+
+- **Splash saat aplikasi dibuka (Android):**
+  - logo muncul, ikon printer tergambar bertahap, lalu secarik struk keluar dari bawah logo,
+  - ditutup setelah animasi selesai **dan** data awal termuat (paling lama 4 detik),
+  - tanpa gerak kalau sistem diatur "kurangi animasi",
+  - desktop tidak memakai splash: jendela sudah siap di bawah 1 detik dan biasanya berjalan di tray.
+- **Android 12+:** splash bawaan sistem hanya menampilkan warna latar (tanpa ikon), supaya tidak ada dua logo
+  berturut-turut sebelum splash aplikasi.
+- **Pratinjau QR asli:** penanda `[QR: …]` di pratinjau struk (Virtual Printer, Cetak Teks, halaman Struk) kini
+  tampil sebagai QR code yang bisa dipindai, dengan ukuran mendekati hasil cetak (koreksi error M, UTF-8).
+  Memakai paket `qrcode-generator`. Barcode masih berupa penanda teks.
+
+### Diubah
+
+- Exe portable sedikit lebih kecil (sekitar 5,3 MB): updater tidak lagi membawa dukungan arsip `.zip` yang tidak
+  dipakai.
+
+## [2.0.3] — 2026-12-08
 
 ### Ditambahkan
 

@@ -65,10 +65,10 @@ dan struk keluar di printer, tanpa instalasi driver khusus di browser.
 | Respons API | < 100 ms | `/status` beberapa ms (cetak tergantung printer) |
 | Memori | < 150 MB | Sekitar 30 MB proses utama, ditambah WebView2 saat jendela dibuka |
 | CPU idle | < 1% | Mendekati 0% |
-| Ukuran | Sekecil mungkin | Exe sekitar 3,7 MB (v1: jar 11 MB + JRE) |
+| Ukuran | Di bawah 10 MB | Exe sekitar 5,3 MB sejak pembaruan otomatis (v1: jar 11 MB + JRE) |
 | Keamanan | Tidak terbuka ke jaringan tanpa sengaja | Bawaan hanya 127.0.0.1 |
 
 ## Di luar cakupan v2.0
 
 Lihat [roadmap.md](roadmap.md): cetak HTML/PDF/gambar, cetak ke banyak printer dalam satu request,
-HTTPS, WebSocket/MQTT, auto update, cloud sync.
+HTTPS, WebSocket/MQTT, cloud sync. (Pembaruan otomatis sudah ada sejak v2.0.3.)

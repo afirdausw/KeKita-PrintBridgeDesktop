@@ -7,7 +7,7 @@ export interface PageParams {
   delay?: number;
 }
 
-const reduced = () =>
+export const reduced = () =>
   typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Halaman masuk: geser halus searah navigasi + sedikit blur & skala. */
@@ -39,5 +39,15 @@ export function pop(_node: Element, { duration = 280 } = {}): TransitionConfig {
     duration,
     easing: backOut,
     css: (t, u) => `opacity:${Math.min(1, t * 1.6)};transform:translateY(${u * 10}px) scale(${0.94 + 0.06 * t})`,
+  };
+}
+
+/** Splash keluar: cepat memudar sambil sedikit membesar & blur, membuka tampilan utama di belakangnya. */
+export function splashOut(_node: Element): TransitionConfig {
+  if (reduced()) return { duration: 120, css: (t) => `opacity:${t}` };
+  return {
+    duration: 180,
+    easing: cubicOut,
+    css: (t, u) => `opacity:${t};transform:scale(${1 + u * 0.06});filter:blur(${u * 6}px)`,
   };
 }
