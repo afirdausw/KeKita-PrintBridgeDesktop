@@ -3,7 +3,7 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/).
 Riwayat versi 1.x lengkap ada di [docs_old/changelog.md](docs_old/changelog.md).
 
-## [Belum dirilis]
+## [2.0.5] — 2026-12-21
 
 ### Ditambahkan
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-Urutan berdasarkan dampak ke pengguna kasir. Versi sekarang: **2.0.4** (desktop Windows + Android).
+Urutan berdasarkan dampak ke pengguna kasir. Versi sekarang: **2.0.5** (desktop Windows + Android).
 
 ## Sudah ada di v2.0.x
 
@@ -49,7 +49,7 @@ Urutan berdasarkan dampak ke pengguna kasir. Versi sekarang: **2.0.4** (desktop 
     layar pemasangan, data tetap ada; dengan izin "Tampil di atas aplikasi lain" aktif, app terbuka sendiri setelah
     diperbarui.
 
-## Belum dirilis
+## v2.0.5 (dirilis 2026-12-21)
 
 - [x] **Jarak sebelum potong (auto cut) bisa diatur:** 0 · 2 · 4 · 6 · 8 baris, satu pengaturan per perangkat.
 - [ ] **Uji di printer klien:** Test Print dengan 0, 4, dan 8 baris di printer yang potongannya terlalu pendek/panjang.
