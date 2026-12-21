@@ -106,6 +106,8 @@ export interface PrintExtras {
 export interface PrintOptions {
   enableLogo: boolean;
   autoCut: boolean;
+  /** Baris kosong sebelum kertas dipotong (auto cut), 0–8. */
+  cutFeedLines: number;
   enableCashDrawer: boolean;
   autoReconnect: boolean;
 }

@@ -10,6 +10,11 @@ pub const OPEN_DRAWER: [u8; 5] = [0x1B, 0x70, 0x00, 0x19, 0xFA];
 /// GS V 65 1 — potong kertas (partial cut dengan feed).
 pub const CUT: [u8; 4] = [0x1D, 0x56, 0x41, 0x01];
 
+/// ESC d n — cetak isi buffer lalu feed n baris.
+pub fn feed_lines(n: u8) -> [u8; 3] {
+    [0x1B, 0x64, n]
+}
+
 pub fn columns(paper: u8) -> usize {
     if paper == 80 { 48 } else { 32 }
 }
@@ -35,6 +40,8 @@ pub fn text_payload(text: &str) -> Vec<u8> {
 }
 
 /// Tambah logo (di depan), pulsa laci, dan potong kertas sesuai pengaturan.
+/// Dengan auto cut, baris kosong di akhir payload diganti jarak dari pengaturan (`cut_feed_lines`), supaya panjang
+/// potongan sama untuk semua jenis cetakan dan bisa disesuaikan dengan jarak kepala cetak ke pisau tiap printer.
 pub fn decorate(payload: &[u8], opts: &PrinterConfig, paper: u8) -> (Vec<u8>, Option<String>) {
     let mut out = Vec::with_capacity(payload.len() + 16);
     let mut warning = None;
@@ -49,11 +56,19 @@ pub fn decorate(payload: &[u8], opts: &PrinterConfig, paper: u8) -> (Vec<u8>, Op
             }
         }
     }
-    out.extend_from_slice(payload);
+    let body = if opts.auto_cut {
+        let end = payload.iter().rposition(|b| *b != b'\n').map_or(0, |i| i + 1);
+        &payload[..end]
+    } else {
+        payload
+    };
+    out.extend_from_slice(body);
     if opts.enable_cash_drawer {
         out.extend_from_slice(&OPEN_DRAWER);
     }
     if opts.auto_cut {
+        // Selalu dikirim (juga n = 0): ESC d mencetak baris terakhir yang masih di buffer.
+        out.extend_from_slice(&feed_lines(opts.cut_feed_lines.min(crate::config::MAX_CUT_FEED_LINES)));
         out.extend_from_slice(&CUT);
     }
     (out, warning)
@@ -235,7 +250,26 @@ mod tests {
         let opts = PrinterConfig { enable_logo: false, enable_cash_drawer: true, auto_cut: true, ..Default::default() };
         let (out, warn) = decorate(b"X", &opts, 80);
         assert!(warn.is_none());
-        assert_eq!(out, [b"X".as_slice(), &OPEN_DRAWER, &CUT].concat());
+        assert_eq!(out, [b"X".as_slice(), &OPEN_DRAWER, &feed_lines(4), &CUT].concat());
+    }
+
+    #[test]
+    fn decorate_replaces_trailing_newlines_with_cut_feed() {
+        let opts = PrinterConfig { enable_logo: false, auto_cut: true, cut_feed_lines: 2, ..Default::default() };
+        let (out, _) = decorate(b"A\nB\n\n\n\n", &opts, 80);
+        assert_eq!(out, [b"A\nB".as_slice(), &feed_lines(2), &CUT].concat());
+
+        // n = 0 tetap mengirim ESC d supaya baris terakhir tercetak; nilai di atas batas di-clamp.
+        let zero = PrinterConfig { cut_feed_lines: 0, ..opts.clone() };
+        assert_eq!(decorate(b"X\n", &zero, 80).0, [b"X".as_slice(), &feed_lines(0), &CUT].concat());
+        let big = PrinterConfig { cut_feed_lines: 20, ..opts };
+        assert!(decorate(b"X", &big, 80).0.ends_with(&[feed_lines(8).as_slice(), &CUT].concat()));
+    }
+
+    #[test]
+    fn decorate_without_cut_keeps_payload() {
+        let opts = PrinterConfig { enable_logo: false, auto_cut: false, cut_feed_lines: 2, ..Default::default() };
+        assert_eq!(decorate(b"X\n\n\n", &opts, 80).0, b"X\n\n\n");
     }
 
     #[test]

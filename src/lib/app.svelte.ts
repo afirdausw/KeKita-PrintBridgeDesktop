@@ -100,7 +100,7 @@ class AppState {
   roles = $state<PrinterRole[]>([]);
   /** Token API; kosong = API tanpa token. */
   token = $state("");
-  options = $state<PrintOptions>({ enableLogo: false, autoCut: true, enableCashDrawer: false, autoReconnect: false });
+  options = $state<PrintOptions>({ enableLogo: false, autoCut: true, cutFeedLines: 4, enableCashDrawer: false, autoReconnect: false });
   server = $state<ServerOptions>({ port: 8080, autoStart: false, closeToTray: true, localhostOnly: true });
 
   logs = $state<LogEntry[]>([]);
@@ -231,6 +231,7 @@ class AppState {
     this.options = {
       enableLogo: c.printer.enableLogo,
       autoCut: c.printer.autoCut,
+      cutFeedLines: c.printer.cutFeedLines ?? 4,
       enableCashDrawer: c.printer.enableCashDrawer,
       autoReconnect: c.printer.autoReconnect,
     };

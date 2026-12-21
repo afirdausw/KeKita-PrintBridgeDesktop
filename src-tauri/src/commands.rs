@@ -40,6 +40,7 @@ pub struct Settings {
     default_printer: String,
     enable_logo: bool,
     auto_cut: bool,
+    cut_feed_lines: u8,
     enable_cash_drawer: bool,
     auto_reconnect: bool,
     port: u16,
@@ -191,6 +192,7 @@ pub async fn update_settings(state: St<'_>, settings: Settings) -> Result<(), St
         c.printer.default_printer = settings.default_printer.clone();
         c.printer.enable_logo = settings.enable_logo;
         c.printer.auto_cut = settings.auto_cut;
+        c.printer.cut_feed_lines = settings.cut_feed_lines.min(crate::config::MAX_CUT_FEED_LINES);
         c.printer.enable_cash_drawer = settings.enable_cash_drawer;
         c.printer.auto_reconnect = settings.auto_reconnect;
         c.printer.network_printers = settings.network_printers.clone();

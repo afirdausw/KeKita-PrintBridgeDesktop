@@ -3,6 +3,20 @@
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/).
 Riwayat versi 1.x lengkap ada di [docs_old/changelog.md](docs_old/changelog.md).
 
+## [Belum dirilis]
+
+### Ditambahkan
+
+- **Jarak sebelum potong (auto cut) bisa diatur:** pilihan 0 · 2 · 4 · 6 · 8 baris kosong (≈ 4 mm per baris) di
+  halaman **Printer**, muncul saat Auto cut aktif. Bawaan 4, sama dengan struk JSON sebelumnya. Berguna karena jarak
+  kepala cetak ke pisau berbeda antar model printer (ada klien yang potongannya terlalu pendek, ada yang terlalu panjang).
+
+### Diubah
+
+- Saat Auto cut aktif, baris kosong di akhir cetakan diganti jarak dari pengaturan, jadi panjang potongan sama untuk
+  struk JSON, Cetak Teks, test print, dan `POST /print` (JSON). Cetak Teks dan test print kini sedikit lebih panjang
+  dengan nilai bawaan (dulu 2 dan 3 baris). `/print` byte mentah dan Printer Wi-Fi tidak berubah.
+
 ## [2.0.4] — 2026-12-10
 
 ### Ditambahkan

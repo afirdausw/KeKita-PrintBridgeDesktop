@@ -49,12 +49,18 @@ Urutan berdasarkan dampak ke pengguna kasir. Versi sekarang: **2.0.4** (desktop 
     layar pemasangan, data tetap ada; dengan izin "Tampil di atas aplikasi lain" aktif, app terbuka sendiri setelah
     diperbarui.
 
+## Belum dirilis
+
+- [x] **Jarak sebelum potong (auto cut) bisa diatur:** 0 · 2 · 4 · 6 · 8 baris, satu pengaturan per perangkat.
+- [ ] **Uji di printer klien:** Test Print dengan 0, 4, dan 8 baris di printer yang potongannya terlalu pendek/panjang.
+
 ## Berikutnya
 
 - [ ] **Cetak ke banyak printer sekaligus** dalam satu request (mis. `"printer": ["kasir", "dapur"]`).
 - [ ] **Cetak gambar** (Base64/URL); PDF/HTML (render ke raster) belakangan.
-- [ ] **Dokumentasi `docs/receipt-json.md`** untuk kontrak `POST /receipt` (dirujuk kode, file-nya belum ada).
-- [ ] **Changelog v2.0.1–2.0.2** dan halaman `api.md` untuk `/receipt` & Mode Antrean.
+- [x] **Dokumentasi [`receipt-json.md`](receipt-json.md)**: kontrak `POST /receipt` (bill, order, recap) dan Mode Antrean,
+      ditautkan dari `api.md`.
+- [ ] **Changelog v2.0.1–2.0.2** (sekarang hanya ringkasan satu paragraf).
 - [ ] **Uji tray & autostart** setelah login ulang Windows di PC kasir.
 - [ ] **Scan printer LAN otomatis** (cari port 9100 di subnet).
 

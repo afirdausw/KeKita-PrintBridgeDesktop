@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 pub const CONFIG_FILE: &str = "application.json";
+/// Batas jarak kertas (baris) sebelum auto cut.
+pub const MAX_CUT_FEED_LINES: u8 = 8;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -95,6 +97,8 @@ pub struct PrinterConfig {
     pub logo_path: String,
     pub enable_cash_drawer: bool,
     pub auto_cut: bool,
+    /// Baris kosong sebelum kertas dipotong (auto cut), 0..=MAX_CUT_FEED_LINES. Tiap model printer beda jarak ke pisau.
+    pub cut_feed_lines: u8,
     /// Printer LAN yang ditambahkan manual, format `ip[:port]`.
     pub network_printers: Vec<String>,
     /// Peran printer, mis. "dapur" → printer tertentu (+ cadangan). Request bisa memakai nama peran.
@@ -166,6 +170,7 @@ impl Default for PrinterConfig {
             logo_path: "config/logo.png".into(),
             enable_cash_drawer: false,
             auto_cut: true,
+            cut_feed_lines: 4,
             network_printers: Vec::new(),
             roles: Vec::new(),
         }
@@ -257,5 +262,6 @@ mod tests {
         let cfg = parse(v1).unwrap();
         assert_eq!((cfg.printer.paper_size, cfg.printer.enable_cash_drawer, cfg.printer.auto_cut), (58, true, false));
         assert_eq!(cfg.printer.default_printer, "COM9 (Standard Serial over Bluetooth link)");
+        assert_eq!(cfg.printer.cut_feed_lines, 4, "file lama tanpa cutFeedLines memakai jarak bawaan");
     }
 }

@@ -15,6 +15,8 @@
     { value: 58, label: "58 mm" },
     { value: 80, label: "80 mm" },
   ];
+  /** Jarak kertas sebelum auto cut (baris). Model printer beda jarak kepala cetak ke pisau. */
+  const CUT_FEED = [0, 2, 4, 6, 8].map((n) => ({ value: n, label: String(n) }));
 
   let lan = $state("");
   function addLan(e: SubmitEvent) {
@@ -103,6 +105,12 @@
     <div class="card mt rise" style="--i:4">
       <h3>Opsi cetak</h3>
       <div class="tg"><div><b>Auto cut</b><small>Potong kertas otomatis</small></div><Switch label="Auto cut" bind:checked={app.options.autoCut} /></div>
+      {#if app.options.autoCut}
+        <div class="tg feed" transition:slide={{ duration: 260, easing: cubicOut }}>
+          <div><b>Jarak sebelum potong</b><small>Baris kosong, ≈ 4 mm per baris. Coba Test Print setelah mengubah.</small></div>
+          <Segmented options={CUT_FEED} bind:value={app.options.cutFeedLines} />
+        </div>
+      {/if}
       <div class="tg"><div><b>Buka laci kasir</b><small>Pulsa laci setelah cetak</small></div><Switch label="Buka laci kasir" bind:checked={app.options.enableCashDrawer} /></div>
       <div class="tg"><div><b>Sambung ulang otomatis</b><small>Saat printer terputus</small></div><Switch label="Sambung ulang otomatis" bind:checked={app.options.autoReconnect} /></div>
     </div>
@@ -195,4 +203,6 @@
   @keyframes spin { to { transform: rotate(360deg); } }
 
   .tg:first-of-type { padding-top: 0; }
+  /* Pilihan jarak turun ke baris sendiri kalau kartu sempit. */
+  .feed { flex-wrap: wrap; }
 </style>
